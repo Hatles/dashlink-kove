@@ -11,8 +11,11 @@ ThinkerRide : 800X, 450 Rally). Module en `"api": 2` : il faut **DashLink 369 ou
   guidage encodées par DashLink.
 - Pas encore : télémétrie, guidage par flèches, musique (F4 à F9).
 
-Rien n'a encore été validé sur une moto. Réglages dans `src/05-core.js` : `width` / `height` (600 × 1024 pour
-la 800X, 1024 × 600 pour la 450 Rally), `fps`, `projection` (à `false` : Bluetooth seul, sans Wi-Fi).
+Validé sur une Kove 800X avec DashLink 374 (Bluetooth, projection, 10 images/s). La 450 Rally n'a pas été essayée.
+
+Réglages proposés au motard (DashLink 376 ou plus récent, Moto › Modules › Réglages du module) : images par
+seconde, netteté (débit), écran (800X ou 450 Rally), hauteur des bandeaux que l'écran recouvre, journal détaillé.
+Leurs valeurs par défaut sont celles de `src/05-core.js` ; un test vérifie que le manifeste et le code concordent.
 
 ## Organisation
 
@@ -52,8 +55,8 @@ npm run pack        → io.github.hatles.kove-<version>.dlx
 ## Déboguer
 
 - **Journal en direct** dans l'Atelier : les `log` du pilote, les refus de DashLink, et en option chaque octet.
-- **Journal détaillé** (chaque message JSON reçu de l'écran) : `debug: true` dans `src/05-core.js`, puis
-  `npm run build` et `npm run push`. À remettre à `false` ensuite.
+- **Journal détaillé** (chaque message échangé, débit vidéo mesuré toutes les 5 s) : réglage « Journal
+  détaillé » du module dans DashLink, ou `npm run push:debug` pour l'avoir dès le démarrage.
 - **Capture** : Atelier › « Exporter la capture », puis sur l'ordinateur :
   ```
   adb pull /sdcard/Download/<nom>.txt captures/

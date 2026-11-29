@@ -76,3 +76,11 @@ test("replay : projection (Wi-Fi tardif, trois écoutes, écho, images), rien de
   assert.doesNotMatch(r, /REFUSÉ|✖|module arrêté|lent :/);
   assert.match(r, /Module resté en marche/);
 });
+
+test("check et replay : les réglages du manifeste sont listés, et pris en compte par le module", () => {
+  const c = cli(ROOT, "check", MODULE);
+  for (const id of ["fps", "bitrate", "screen", "insetTop", "insetBottom", "debug"]) assert.ok(c.includes(`(${id})`), id);
+  const r = cli(ROOT, "replay", MODULE, path.join(ROOT, "test", "fixtures", "capture-projection.txt"), "--quiet", "--reglages", '{"fps":20,"bitrate":1500000}');
+  assert.ok(r.includes("images demandées : 600×1024, 20/s, h264"));
+  assert.ok(!/REFUSÉ|module arrêté/.test(r));
+});

@@ -28,7 +28,7 @@ export class Rig {
    * @param {object} [o.tft]            faux écran : services, mtu, notifyStatus, writeStatus(n), pairResult, silent
    * @param {object} [o.bike]           ce que DashLink a choisi : { bluetooth, wifi }
    */
-  constructor({ target = "src", tft = {}, bike = { bluetooth: "00:11:22:33:44:55" }, cfg = {} } = {}) {
+  constructor({ target = "src", tft = {}, bike = { bluetooth: "00:11:22:33:44:55" }, cfg = {}, settings = null } = {}) {
     this.m = kit.manifestOf(manifestFiles());
     this.sandboxLogs = [];
     if (target === "built") {
@@ -42,6 +42,8 @@ export class Rig {
     // Horloge virtuelle pour le module aussi (cadence des écritures BLE).
     vm.runInContext("globalThis.__now = 0; clock.now = () => globalThis.__now;", this.box.ctx);
     vm.runInContext(`Object.assign(CFG, ${JSON.stringify(cfg)})`, this.box.ctx);
+    /** Réglages choisis par le motard ; null : DashLink sans réglages (les valeurs du code restent). */
+    this.chosen = settings;
     this.bike = bike;
     this.broker = new kit.Broker(this.m, this.m.permissions, bike);
     this.tft = { services: [{ uuid: SVC, characteristics: [WRITE, NOTIFY] }], mtu: 512, notifyStatus: 0, writeStatus: () => 0, pairResult: 1, silent: false, ...tft };
@@ -174,7 +176,13 @@ export class Rig {
   }
 
   start(bike = this.bike) {
-    return this.send({ type: "start", api: 2, permissions: this.m.permissions, bike: { bluetooth: !!bike?.bluetooth, ssid: "CQKY_1a2b3c4d5" } });
+    return this.send({ type: "start", api: 2, permissions: this.m.permissions, ...(this.chosen ? { settings: kit.settingValues(this.m, this.chosen) } : {}), bike: { bluetooth: !!bike?.bluetooth, ssid: "CQKY_1a2b3c4d5" } });
+  }
+
+  /** Le motard change des réglages en cours de route : DashLink renvoie toutes les valeurs. */
+  setSettings(values) {
+    this.chosen = { ...(this.chosen ?? {}), ...values };
+    return this.send({ type: "settings", settings: kit.settingValues(this.m, this.chosen) });
   }
 
   /** L'écran coupe le lien. */

@@ -2,14 +2,27 @@
   "api": 2,
   "id": "io.github.hatles.kove",
   "name": "Kove (ThinkerRide)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Hatles",
   "description": "Pilote de l'écran des Kove (800X, 450 Rally) : guidage DashLink affiché sur l'écran ThinkerRide.",
   "permissions": [],
   "screen": {
     "main": "moto.js",
-    "wifi": { "tcp": [17818, 15456, 15457] },
-    "frames": { "maxWidth": 1024, "maxHeight": 1024, "maxFps": 30, "formats": ["h264"] },
+    "wifi": {
+      "tcp": [
+        17818,
+        15456,
+        15457
+      ]
+    },
+    "frames": {
+      "maxWidth": 1024,
+      "maxHeight": 1024,
+      "maxFps": 30,
+      "formats": [
+        "h264"
+      ]
+    },
     "bluetooth": {
       "ble": {
         "0000e0ff-3c17-d293-8e48-14fe2e4da212": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"],
@@ -19,14 +32,115 @@
       }
     },
     "detect": {
-      "bluetoothName": ["CQKY", "KOVE", "THINKER"],
+      "bluetoothName": [
+        "CQKY",
+        "KOVE",
+        "THINKER"
+      ],
       "qr": {
-        "prefix": ["http://g.thinkerride.com?", "https://g.thinkerride.com?", ""],
-        "fields": ["ssid", "password"],
-        "keys": { "ssid": "ssid", "password": "pwd" },
-        "ignore": ["http://g.thinkerride.com/download", "https://g.thinkerride.com/download"],
+        "prefix": [
+          "http://g.thinkerride.com?",
+          "https://g.thinkerride.com?",
+          ""
+        ],
+        "fields": [
+          "ssid",
+          "password"
+        ],
+        "keys": {
+          "ssid": "ssid",
+          "password": "pwd"
+        },
+        "ignore": [
+          "http://g.thinkerride.com/download",
+          "https://g.thinkerride.com/download"
+        ],
         "bluetoothName": "ssid"
       }
     }
-  }
+  },
+  "settings": [
+    {
+      "id": "fps",
+      "label": "Images par seconde",
+      "type": "number",
+      "default": 10,
+      "min": 5,
+      "max": 30,
+      "step": 5,
+      "unit": "i/s",
+      "help": "DashLink dessine 10 images neuves par seconde au plus. Moins d'images : moins de batterie et de Wi-Fi."
+    },
+    {
+      "id": "bitrate",
+      "label": "Netteté de l'image",
+      "type": "choice",
+      "default": 0,
+      "options": [
+        {
+          "value": 0,
+          "label": "Automatique"
+        },
+        {
+          "value": 1500000,
+          "label": "Nette (1,5 Mbit/s)"
+        },
+        {
+          "value": 3000000,
+          "label": "Très nette (3 Mbit/s)"
+        },
+        {
+          "value": 5000000,
+          "label": "Maximale (5 Mbit/s)"
+        }
+      ],
+      "help": "Automatique : DashLink choisit selon la taille de l'image. Plus net : plus de Wi-Fi."
+    },
+    {
+      "id": "screen",
+      "label": "Écran",
+      "type": "choice",
+      "default": "800x",
+      "options": [
+        {
+          "value": "800x",
+          "label": "800X (600 × 1024)"
+        },
+        {
+          "value": "450",
+          "label": "450 Rally (1024 × 600)"
+        }
+      ],
+      "help": "Pris en compte à la prochaine connexion de l'écran."
+    },
+    {
+      "id": "insetTop",
+      "label": "Bandeau du haut",
+      "type": "number",
+      "default": 115,
+      "min": 0,
+      "max": 300,
+      "step": 1,
+      "unit": "px",
+      "help": "Hauteur que l'écran recouvre en haut (vitesse, rapport). 0 si rien n'est masqué."
+    },
+    {
+      "id": "insetBottom",
+      "label": "Bandeau du bas",
+      "type": "number",
+      "default": 91,
+      "min": 0,
+      "max": 300,
+      "step": 1,
+      "unit": "px",
+      "help": "Hauteur que l'écran recouvre en bas (régime, essence). 0 si rien n'est masqué."
+    },
+    {
+      "id": "debug",
+      "label": "Journal détaillé",
+      "type": "toggle",
+      "default": false,
+      "help": "Note chaque message échangé dans l'Atelier. À laisser éteint en roulant."
+    }
+  ]
 }

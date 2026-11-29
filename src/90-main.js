@@ -8,6 +8,7 @@ function handle(/** @type {DashLinkEvent} */ e) {
   }
   switch (e.type) {
     case 'start':
+      applySettings(e.settings);
       if (CFG.debug) log('start : ' + JSON.stringify(e.bike || null));
       linkStart(e.bike);
       // Module rechargé alors que le Wi-Fi de l'écran est déjà rejoint : DashLink le dit dans « start ».
@@ -42,6 +43,9 @@ function handle(/** @type {DashLinkEvent} */ e) {
       break;
     case 'ride':
       if (link.state === 'ready') each('onRide', e);
+      break;
+    case 'settings':
+      applySettings(e.settings);
       break;
     case 'network':
       wifiOnNetwork(e);

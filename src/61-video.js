@@ -7,7 +7,7 @@
 //  3. Une seule minuterie : le battement de 15457. Le battement de 2 s du port vidéo est accroché aux images
 //     (leur horodatage `pts`) ; la minuterie ne le remplace que si aucune image n'est passée.
 
-const video = { open: false, needKey: true, lastBeatPts: -1, beatSinceCheck: false, frames: 0, skipped: 0, bytes: 0, keys: 0, statFrames: 0, statBytes: 0, statKeys: 0 };
+const video = { open: false, width: 0, height: 0, needKey: true, lastBeatPts: -1, beatSinceCheck: false, frames: 0, skipped: 0, bytes: 0, keys: 0, statFrames: 0, statBytes: 0, statKeys: 0 };
 const beat = { open: false, timer: false, ticks: 0 };
 
 function statusRefresh() {
@@ -38,7 +38,8 @@ function beatTick() {
 /** Demande d'images : taille de la dalle, bandeaux de l'écran laissés noirs, débit si réglé. */
 function framesRequest() {
   /** @type {Extract<DashLinkAction, { type: 'frames', width: number }>} */
-  const a = { type: 'frames', width: CFG.width, height: CFG.height, fps: CFG.fps, format: 'h264' };
+  // Tant que le port vidéo est ouvert, la taille reste celle annoncée à l'écran dans l'en-tête.
+  const a = { type: 'frames', width: video.open ? video.width : CFG.width, height: video.open ? video.height : CFG.height, fps: CFG.fps, format: 'h264' };
   const i = CFG.insets;
   if (i.top || i.bottom || i.left || i.right) a.insets = { top: i.top, bottom: i.bottom, left: i.left, right: i.right };
   if (CFG.bitrate > 0) a.bitrate = CFG.bitrate;
@@ -47,8 +48,8 @@ function framesRequest() {
 
 /** L'écran vient d'ouvrir le port vidéo : en-tête de 69 octets une fois, puis on demande les images. */
 function videoUp() {
-  video.open = true; video.needKey = true; video.lastBeatPts = -1; video.beatSinceCheck = true;
-  out.push({ type: 'send', channel: CH_VID, data: videoHeader(CFG.width, CFG.height) });
+  video.open = true; video.width = CFG.width; video.height = CFG.height; video.needKey = true; video.lastBeatPts = -1; video.beatSinceCheck = true;
+  out.push({ type: 'send', channel: CH_VID, data: videoHeader(video.width, video.height) });
   out.push(framesRequest());
   beatEnsure();
   statusRefresh();
