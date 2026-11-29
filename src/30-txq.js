@@ -45,6 +45,7 @@ function txPump() {
   const item = /** @type {TxItem} */ (txq.items.shift());
   txq.inflight = item;
   txq.lastWrite = now;
+  if (CFG.debug) log('→ ' + utf8Decode(item.data).slice(0, 300));
   out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: item.data, response: false });
   if (txq.items.length) { txq.waiting = true; timer('tx', CFG.txGapMs); }
 }
@@ -61,6 +62,7 @@ function txOnWriteResult(/** @type {number | undefined} */ status) {
   const item = txq.inflight;
   txq.inflight = null;
   if (status === 0 || !item) return;
+  if (CFG.debug) log('écriture BLE refusée (code ' + status + '), essai ' + (item.tries + 1), 'warn');
   if (item.tries >= CFG.txRetries) { txq.dropped++; log('écriture BLE abandonnée après ' + CFG.txRetries + ' réessais (code ' + status + ')', 'warn'); return; }
   item.tries++;
   txq.items.unshift(item);

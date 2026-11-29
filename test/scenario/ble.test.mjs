@@ -320,6 +320,10 @@ for (const target of TARGETS) describe(`BLE (${target})`, () => {
     rig.eval("CFG.debug = true; out = []; dbg('essai')");
     rig.notify({ msg_id: 42 });
     assert.ok(rig.logs.some((l) => l.text === '← {"msg_id":42}'));
+    rig.tft.writeStatus = () => 133;
+    rig.advance(5000);
+    assert.ok(rig.logs.some((l) => l.text === '→ {"msg_id":25,"msg_type":24,"msg_source":2,"status":1}'));
+    assert.ok(rig.logs.some((l) => l.level === "warn" && /écriture BLE refusée \(code 133\), essai 1/.test(l.text)));
   });
 
   test("consommation : au repos, une seule minuterie et une écriture toutes les 5 s", () => {

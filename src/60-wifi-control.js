@@ -60,7 +60,11 @@ function wifiOnOpened(/** @type {OpenedEvent} */ e) {
     ctlReset();
     log('écran connecté au port de contrôle' + (e.host ? ' depuis ' + e.host : ''));
     out.push({ type: 'send', channel: CH_CTL, data: framedJson(MSG.tucGet()) });
-  } else if (ch === CH_VID) videoUp();
+  } else if (ch === CH_VID) {
+    // L'écran est revenu de lui-même : la relance en BLE prévue n'a plus lieu d'être.
+    if (wifi.kick) { cancelTimer('rk'); wifi.kick = false; }
+    videoUp();
+  }
   else beatUp();
   return true;
 }
@@ -74,7 +78,11 @@ function wifiOnClosed(/** @type {ClosedEvent} */ e) {
   if (e.replaced) { wifi.lis[ch] = 'listening'; return true; }
   wifi.lis[ch] = 'closed';
   if (!wifi.joined || !CFG.projection) return true;
-  if (!wifi.retry) { wifi.retry = true; timer('wl', CFG.relistenMs); }
+  // L'écran a coupé une liaison ouverte (trou dans le Wi-Fi) : il retente aussitôt, puis seulement une dizaine
+  // de secondes plus tard. On rouvre donc l'écoute tout de suite, dans le même lot. Une écoute jamais rejointe
+  // (délai, erreur) attend une seconde, pour ne pas tourner en boucle.
+  if (wasOpen) wifiListen();
+  else if (!wifi.retry) { wifi.retry = true; timer('wl', CFG.relistenMs); }
   // Vidéo coupée par l'écran : comme l'appli de référence, on relance la projection en BLE 2 s plus tard.
   if (ch === CH_VID && wasOpen && !wifi.kick) { wifi.kick = true; timer('rk', CFG.kickMs); }
   return true;

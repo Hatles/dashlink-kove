@@ -51,6 +51,15 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.equal(rig.texts().filter((t) => t === MIRROR_ON).length, 1);
   });
 
+  test("module rechargé, Wi-Fi déjà rejoint : « start » porte l'adresse, les écoutes s'ouvrent sans attendre « network »", () => {
+    const rig = new Rig({ target, cfg: { debug: true } });
+    rig.broker.bike = { ...rig.bike, wifi: { address: "192.168.10.2", prefix: 24 }, gateway: "192.168.10.1" };
+    rig.send({ type: "start", api: 2, permissions: [], bike: { bluetooth: true, address: "192.168.10.2", prefix: 24, gateway: "192.168.10.1", ssid: "CQKY_1a2b3c4d5" } });
+    assert.equal(rig.listening.size, 3);
+    assert.ok(rig.logs.some((l) => l.text.startsWith('start : {"bluetooth":true,"address":"192.168.10.2"')));
+    assert.deepEqual(rig.refused, []);
+  });
+
   test("projection éteinte : le Wi-Fi ne déclenche rien", () => {
     const rig = joined({ cfg: { projection: false } });
     assert.equal(rig.listening.size, 0);
@@ -158,10 +167,27 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.deepEqual(rig.refused, []);
   });
 
-  test("vidéo : dalle paysage du 450 Rally par réglage", () => {
-    const rig = controlled({ cfg: { width: 1024, height: 600, fps: 10 } }).connect("vid");
+  test("vidéo : dalle paysage du 450 Rally par réglage, sans bandeaux ni débit", () => {
+    const rig = controlled({ cfg: { width: 1024, height: 600, fps: 10, insets: { top: 0, bottom: 0, left: 0, right: 0 } } }).connect("vid");
     assert.equal(rig.hex("vid")[0].slice(-8), "04000258");
     assert.deepEqual({ w: rig.frames.width, h: rig.frames.height, fps: rig.frames.fps }, { w: 1024, h: 600, fps: 10 });
+    assert.equal(rig.frames.insets, undefined);
+    assert.equal(rig.frames.bitrate, undefined);
+    assert.deepEqual(rig.refused, []);
+  });
+
+  test("vidéo : bandeaux de la 800X (115 px en haut, 91 px en bas) laissés à DashLink, en-tête inchangé", () => {
+    const rig = controlled().connect("vid");
+    assert.deepEqual(rig.frames.insets, { top: 115, bottom: 91, left: 0, right: 0 });
+    assert.equal(rig.frames.bitrate, undefined);                 // débit choisi par DashLink selon la taille
+    assert.equal(rig.hex("vid")[0].slice(-8), "02580400");       // l'en-tête annonce toujours la dalle entière
+    assert.deepEqual(rig.refused, []);
+  });
+
+  test("vidéo : débit réglable", () => {
+    const rig = controlled({ cfg: { bitrate: 3_000_000 } }).connect("vid");
+    assert.equal(rig.frames.bitrate, 3_000_000);
+    assert.deepEqual(rig.refused, []);
   });
 
   test("vidéo : rien avant la première image clé, puis chaque image telle quelle", () => {
@@ -234,25 +260,43 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.equal(rig.sent.filter((s) => s.channel === "beat").length, 15);
   });
 
-  test("coupure vidéo : images arrêtées, écoute rouverte après 1 s, projection relancée en BLE après 2 s", () => {
+  test("coupure vidéo : images arrêtées, écoute rouverte dans le même lot, projection relancée en BLE après 2 s", () => {
     const rig = projecting();
+    rig.advance(1000);                                           // la file BLE de la connexion est vidée
+    const t = rig.now;
     rig.hangup("vid");
     assert.equal(rig.frames, null);
     assert.equal(rig.status.text, "Écran Kove connecté");
     const sent = rig.sent.length;
     rig.frame({ key: true });
     assert.equal(rig.sent.length, sent);
-    assert.ok(!rig.listening.has("vid"));
-    rig.advance(1000);
+    // L'écran retente tout de suite : l'écoute doit déjà être là, sans attendre une minuterie.
     assert.equal(rig.listening.get("vid"), 15456);
+    assert.equal(rig.now, t);
+    assert.ok(!rig.timers.has("wl"));
     const before = rig.writes.length;
-    rig.advance(1500);
+    rig.advance(2500);
     assert.deepEqual(rig.texts().slice(before).filter((t) => t !== '{"msg_id":25,"msg_type":24,"msg_source":2,"status":1}'), [PAIR_INFO, MIRROR_ON, DVR_ON]);
     // L'écran revient : nouvel en-tête, nouvelle demande d'images, attente d'une image clé.
     rig.connect("vid");
     assert.equal(rig.hex("vid").filter((h) => h.startsWith("616e64726f6964")).length, 2);
     assert.equal(rig.frames.fps, 30);
     assert.equal(rig.eval("video.needKey"), true);
+    assert.deepEqual(rig.refused, []);
+  });
+
+  test("coupure vidéo : l'écran revient avant 2 s, la relance en BLE est annulée", () => {
+    const rig = projecting();
+    rig.advance(1000);
+    rig.hangup("vid").hangup("beat");
+    assert.ok(rig.timers.has("rk"));
+    rig.advance(300);
+    rig.connect("vid").connect("beat");
+    assert.ok(!rig.timers.has("rk"));
+    const before = rig.writes.length;
+    rig.advance(4000);
+    assert.ok(!rig.texts().slice(before).includes(MIRROR_ON));
+    assert.equal(rig.status.text, "Écran Kove : guidage affiché");
     assert.deepEqual(rig.refused, []);
   });
 
@@ -347,6 +391,14 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.ok(other.every((a) => a.type === "bleWrite") && other.length <= 3);
     assert.deepEqual(rig.sandboxLogs, []);
     assert.deepEqual(rig.refused, []);
+  });
+
+  test("journal détaillé : images et débit réellement envoyés, toutes les 5 s", () => {
+    const rig = projecting({ cfg: { debug: true } });
+    rig.advance(3000);                                           // prochain battement BLE à t = 5 s
+    for (let i = 0; i < 10; i++) rig.frame({ key: i === 0, size: 62_500 });
+    rig.advance(1000);
+    assert.ok(rig.logs.some((l) => /vidéo envoyée : 1[01] images dont [12] clés, 1[01]\d\d kbit\/s sur 5 s/.test(l.text)), rig.logs.map((l) => l.text).filter((t) => t.startsWith("vidéo")).join(" | "));
   });
 
   test("arrêt en projection : « Mirror OFF » et « DVR OFF » en BLE, et rien d'autre", () => {

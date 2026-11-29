@@ -2,9 +2,16 @@
 // ---- point d'entrée : un lot d'événements → les actions à exécuter -----------------------------------
 
 function handle(/** @type {DashLinkEvent} */ e) {
+  if (CFG.debug) {
+    if (e.type === 'recv') log('recv ' + e.channel + ' ' + (e.characteristic || '-') + ' ' + e.data.length + ' o : ' + hexOf(e.data.subarray(0, 48)));
+    else if (e.type === 'ble' && e.op !== 'services') log('ble ' + e.op + ' ' + (e.characteristic || '-') + ' code ' + e.status + (e.error ? ' ' + e.error : ''));
+  }
   switch (e.type) {
     case 'start':
+      if (CFG.debug) log('start : ' + JSON.stringify(e.bike || null));
       linkStart(e.bike);
+      // Module rechargé alors que le Wi-Fi de l'écran est déjà rejoint : DashLink le dit dans « start ».
+      if (e.bike && e.bike.address) wifiOnNetwork({ type: 'network', joined: true, address: e.bike.address, gateway: e.bike.gateway, ssid: e.bike.ssid });
       break;
     case 'opened':
       if (e.channel === CH_BLE) linkOnOpened();

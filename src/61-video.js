@@ -7,7 +7,7 @@
 //  3. Une seule minuterie : le battement de 15457. Le battement de 2 s du port vidéo est accroché aux images
 //     (leur horodatage `pts`) ; la minuterie ne le remplace que si aucune image n'est passée.
 
-const video = { open: false, needKey: true, lastBeatPts: -1, beatSinceCheck: false, frames: 0, skipped: 0 };
+const video = { open: false, needKey: true, lastBeatPts: -1, beatSinceCheck: false, frames: 0, skipped: 0, bytes: 0, keys: 0, statFrames: 0, statBytes: 0, statKeys: 0 };
 const beat = { open: false, timer: false, ticks: 0 };
 
 function statusRefresh() {
@@ -35,11 +35,21 @@ function beatTick() {
   video.beatSinceCheck = false;
 }
 
+/** Demande d'images : taille de la dalle, bandeaux de l'écran laissés noirs, débit si réglé. */
+function framesRequest() {
+  /** @type {Extract<DashLinkAction, { type: 'frames', width: number }>} */
+  const a = { type: 'frames', width: CFG.width, height: CFG.height, fps: CFG.fps, format: 'h264' };
+  const i = CFG.insets;
+  if (i.top || i.bottom || i.left || i.right) a.insets = { top: i.top, bottom: i.bottom, left: i.left, right: i.right };
+  if (CFG.bitrate > 0) a.bitrate = CFG.bitrate;
+  return a;
+}
+
 /** L'écran vient d'ouvrir le port vidéo : en-tête de 69 octets une fois, puis on demande les images. */
 function videoUp() {
   video.open = true; video.needKey = true; video.lastBeatPts = -1; video.beatSinceCheck = true;
   out.push({ type: 'send', channel: CH_VID, data: videoHeader(CFG.width, CFG.height) });
-  out.push({ type: 'frames', width: CFG.width, height: CFG.height, fps: CFG.fps, format: 'h264' });
+  out.push(framesRequest());
   beatEnsure();
   statusRefresh();
 }
@@ -50,6 +60,14 @@ function videoDown() {
   out.push({ type: 'frames', stop: true });
   beatEnsure();
   statusRefresh();
+}
+
+/** Journal détaillé : images, images clés et débit réellement envoyés depuis le dernier relevé (toutes les 5 s). */
+function videoStats() {
+  if (!CFG.debug || !video.open) return;
+  const f = video.frames - video.statFrames, b = video.bytes - video.statBytes, k = video.keys - video.statKeys;
+  video.statFrames = video.frames; video.statBytes = video.bytes; video.statKeys = video.keys;
+  log('vidéo envoyée : ' + f + ' images dont ' + k + ' clés, ' + Math.round(b * 8 / (CFG.heartbeatMs / 1000) / 1000) + ' kbit/s sur ' + CFG.heartbeatMs / 1000 + ' s');
 }
 
 /** Chemin chaud : une image encodée par DashLink. Rien d'autre que des `send`. */
@@ -63,7 +81,8 @@ function videoOnFrame(/** @type {FrameEvent} */ e) {
   const d = e.data, n = d.length;
   if (n <= MAX_SEND) out.push({ type: 'send', channel: CH_VID, data: d });
   else for (let at = 0; at < n; at += MAX_SEND) out.push({ type: 'send', channel: CH_VID, data: d.subarray(at, Math.min(n, at + MAX_SEND)) });
-  video.frames++;
+  video.frames++; video.bytes += n;
+  if (e.key) video.keys++;
   // Battement du port vidéo toutes les 2 s, toujours entre deux images, jamais au milieu.
   const pts = e.pts;
   if (video.lastBeatPts < 0 || pts < video.lastBeatPts) video.lastBeatPts = pts;

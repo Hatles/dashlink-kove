@@ -95,11 +95,16 @@ const CFG = {
   height: 1024,
   /** Images par seconde demandées à DashLink. 30 est le seul rythme vérifié sur une moto ; moins économise la batterie. */
   fps: 30,
+  /** Bandeaux que l'écran dessine par-dessus l'image (800X : vitesse et rapport en haut, régime et essence en
+   *  bas). DashLink les laisse noirs et dessine le guidage dans le reste (600 × 818). */
+  insets: { top: 115, bottom: 91, left: 0, right: 0 },
+  /** Débit vidéo en bit/s ; 0 : celui de DashLink, selon la taille (environ 2,4 Mbit/s en 600 × 1024). */
+  bitrate: 0,
   wifiBeatMs: 200,       // battement du port 15457 (l'appli officielle est à 450 ms)
   videoBeatMs: 2000,     // battement dans le flux vidéo
   activateMs: 100,       // délai avant la séquence d'activation du port de contrôle
   acceptMs: 600000,      // attente de l'écran sur une écoute (maximum de DashLink)
-  relistenMs: 1000,      // délai avant de rouvrir une écoute fermée
+  relistenMs: 1000,      // délai avant de rouvrir une écoute que l'écran n'a jamais rejointe
   kickMs: 2000,          // délai avant de relancer la projection en BLE après une coupure vidéo
   /** Journal détaillé (chaque message JSON reçu). Éteint en roulant : un journal est un réveil de plus. */
   debug: false,
@@ -330,6 +335,7 @@ function txPump() {
   const item = /** @type {TxItem} */ (txq.items.shift());
   txq.inflight = item;
   txq.lastWrite = now;
+  if (CFG.debug) log('→ ' + utf8Decode(item.data).slice(0, 300));
   out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: item.data, response: false });
   if (txq.items.length) { txq.waiting = true; timer('tx', CFG.txGapMs); }
 }
@@ -346,6 +352,7 @@ function txOnWriteResult(/** @type {number | undefined} */ status) {
   const item = txq.inflight;
   txq.inflight = null;
   if (status === 0 || !item) return;
+  if (CFG.debug) log('écriture BLE refusée (code ' + status + '), essai ' + (item.tries + 1), 'warn');
   if (item.tries >= CFG.txRetries) { txq.dropped++; log('écriture BLE abandonnée après ' + CFG.txRetries + ' réessais (code ' + status + ')', 'warn'); return; }
   item.tries++;
   txq.items.unshift(item);
@@ -495,6 +502,7 @@ function sessionOnTimer(/** @type {string} */ id) {
     if (link.state !== 'ready') return true;
     session.ticks++;
     txEnqueueJson(MSG.heartbeat(), 'hb');
+    videoStats();
     each('onTick', session.ticks);
     return true;
   }
@@ -583,7 +591,11 @@ function wifiOnOpened(/** @type {OpenedEvent} */ e) {
     ctlReset();
     log('écran connecté au port de contrôle' + (e.host ? ' depuis ' + e.host : ''));
     out.push({ type: 'send', channel: CH_CTL, data: framedJson(MSG.tucGet()) });
-  } else if (ch === CH_VID) videoUp();
+  } else if (ch === CH_VID) {
+    // L'écran est revenu de lui-même : la relance en BLE prévue n'a plus lieu d'être.
+    if (wifi.kick) { cancelTimer('rk'); wifi.kick = false; }
+    videoUp();
+  }
   else beatUp();
   return true;
 }
@@ -597,7 +609,11 @@ function wifiOnClosed(/** @type {ClosedEvent} */ e) {
   if (e.replaced) { wifi.lis[ch] = 'listening'; return true; }
   wifi.lis[ch] = 'closed';
   if (!wifi.joined || !CFG.projection) return true;
-  if (!wifi.retry) { wifi.retry = true; timer('wl', CFG.relistenMs); }
+  // L'écran a coupé une liaison ouverte (trou dans le Wi-Fi) : il retente aussitôt, puis seulement une dizaine
+  // de secondes plus tard. On rouvre donc l'écoute tout de suite, dans le même lot. Une écoute jamais rejointe
+  // (délai, erreur) attend une seconde, pour ne pas tourner en boucle.
+  if (wasOpen) wifiListen();
+  else if (!wifi.retry) { wifi.retry = true; timer('wl', CFG.relistenMs); }
   // Vidéo coupée par l'écran : comme l'appli de référence, on relance la projection en BLE 2 s plus tard.
   if (ch === CH_VID && wasOpen && !wifi.kick) { wifi.kick = true; timer('rk', CFG.kickMs); }
   return true;
@@ -730,7 +746,7 @@ function ctlOnRecv(/** @type {Uint8Array} */ data) {
 //  3. Une seule minuterie : le battement de 15457. Le battement de 2 s du port vidéo est accroché aux images
 //     (leur horodatage `pts`) ; la minuterie ne le remplace que si aucune image n'est passée.
 
-const video = { open: false, needKey: true, lastBeatPts: -1, beatSinceCheck: false, frames: 0, skipped: 0 };
+const video = { open: false, needKey: true, lastBeatPts: -1, beatSinceCheck: false, frames: 0, skipped: 0, bytes: 0, keys: 0, statFrames: 0, statBytes: 0, statKeys: 0 };
 const beat = { open: false, timer: false, ticks: 0 };
 
 function statusRefresh() {
@@ -758,11 +774,21 @@ function beatTick() {
   video.beatSinceCheck = false;
 }
 
+/** Demande d'images : taille de la dalle, bandeaux de l'écran laissés noirs, débit si réglé. */
+function framesRequest() {
+  /** @type {Extract<DashLinkAction, { type: 'frames', width: number }>} */
+  const a = { type: 'frames', width: CFG.width, height: CFG.height, fps: CFG.fps, format: 'h264' };
+  const i = CFG.insets;
+  if (i.top || i.bottom || i.left || i.right) a.insets = { top: i.top, bottom: i.bottom, left: i.left, right: i.right };
+  if (CFG.bitrate > 0) a.bitrate = CFG.bitrate;
+  return a;
+}
+
 /** L'écran vient d'ouvrir le port vidéo : en-tête de 69 octets une fois, puis on demande les images. */
 function videoUp() {
   video.open = true; video.needKey = true; video.lastBeatPts = -1; video.beatSinceCheck = true;
   out.push({ type: 'send', channel: CH_VID, data: videoHeader(CFG.width, CFG.height) });
-  out.push({ type: 'frames', width: CFG.width, height: CFG.height, fps: CFG.fps, format: 'h264' });
+  out.push(framesRequest());
   beatEnsure();
   statusRefresh();
 }
@@ -773,6 +799,14 @@ function videoDown() {
   out.push({ type: 'frames', stop: true });
   beatEnsure();
   statusRefresh();
+}
+
+/** Journal détaillé : images, images clés et débit réellement envoyés depuis le dernier relevé (toutes les 5 s). */
+function videoStats() {
+  if (!CFG.debug || !video.open) return;
+  const f = video.frames - video.statFrames, b = video.bytes - video.statBytes, k = video.keys - video.statKeys;
+  video.statFrames = video.frames; video.statBytes = video.bytes; video.statKeys = video.keys;
+  log('vidéo envoyée : ' + f + ' images dont ' + k + ' clés, ' + Math.round(b * 8 / (CFG.heartbeatMs / 1000) / 1000) + ' kbit/s sur ' + CFG.heartbeatMs / 1000 + ' s');
 }
 
 /** Chemin chaud : une image encodée par DashLink. Rien d'autre que des `send`. */
@@ -786,7 +820,8 @@ function videoOnFrame(/** @type {FrameEvent} */ e) {
   const d = e.data, n = d.length;
   if (n <= MAX_SEND) out.push({ type: 'send', channel: CH_VID, data: d });
   else for (let at = 0; at < n; at += MAX_SEND) out.push({ type: 'send', channel: CH_VID, data: d.subarray(at, Math.min(n, at + MAX_SEND)) });
-  video.frames++;
+  video.frames++; video.bytes += n;
+  if (e.key) video.keys++;
   // Battement du port vidéo toutes les 2 s, toujours entre deux images, jamais au milieu.
   const pts = e.pts;
   if (video.lastBeatPts < 0 || pts < video.lastBeatPts) video.lastBeatPts = pts;
@@ -801,9 +836,16 @@ function videoOnFrame(/** @type {FrameEvent} */ e) {
 // ---- point d'entrée : un lot d'événements → les actions à exécuter -----------------------------------
 
 function handle(/** @type {DashLinkEvent} */ e) {
+  if (CFG.debug) {
+    if (e.type === 'recv') log('recv ' + e.channel + ' ' + (e.characteristic || '-') + ' ' + e.data.length + ' o : ' + hexOf(e.data.subarray(0, 48)));
+    else if (e.type === 'ble' && e.op !== 'services') log('ble ' + e.op + ' ' + (e.characteristic || '-') + ' code ' + e.status + (e.error ? ' ' + e.error : ''));
+  }
   switch (e.type) {
     case 'start':
+      if (CFG.debug) log('start : ' + JSON.stringify(e.bike || null));
       linkStart(e.bike);
+      // Module rechargé alors que le Wi-Fi de l'écran est déjà rejoint : DashLink le dit dans « start ».
+      if (e.bike && e.bike.address) wifiOnNetwork({ type: 'network', joined: true, address: e.bike.address, gateway: e.bike.gateway, ssid: e.bike.ssid });
       break;
     case 'opened':
       if (e.channel === CH_BLE) linkOnOpened();

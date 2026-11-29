@@ -15,7 +15,8 @@
     "pack": "node tools/build.mjs --check && node ../dashlink-kit/tools/dashlink.mjs pack module",
     "replay": "node ../dashlink-kit/tools/dashlink.mjs replay module test/fixtures/capture-projection.txt",
     "push": "node tools/build.mjs --check && node tools/push.mjs",
-    "types": "tsc -p ."
+    "types": "tsc -p .",
+    "push:debug": "node tools/build.mjs --check && node tools/push.mjs --debug"
   },
   "devDependencies": {
     "typescript": "7.0.2"

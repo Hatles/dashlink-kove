@@ -43,6 +43,7 @@ function sessionOnTimer(/** @type {string} */ id) {
     if (link.state !== 'ready') return true;
     session.ticks++;
     txEnqueueJson(MSG.heartbeat(), 'hb');
+    videoStats();
     each('onTick', session.ticks);
     return true;
   }

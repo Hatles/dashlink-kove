@@ -10,11 +10,16 @@ const CFG = {
   height: 1024,
   /** Images par seconde demandées à DashLink. 30 est le seul rythme vérifié sur une moto ; moins économise la batterie. */
   fps: 30,
+  /** Bandeaux que l'écran dessine par-dessus l'image (800X : vitesse et rapport en haut, régime et essence en
+   *  bas). DashLink les laisse noirs et dessine le guidage dans le reste (600 × 818). */
+  insets: { top: 115, bottom: 91, left: 0, right: 0 },
+  /** Débit vidéo en bit/s ; 0 : celui de DashLink, selon la taille (environ 2,4 Mbit/s en 600 × 1024). */
+  bitrate: 0,
   wifiBeatMs: 200,       // battement du port 15457 (l'appli officielle est à 450 ms)
   videoBeatMs: 2000,     // battement dans le flux vidéo
   activateMs: 100,       // délai avant la séquence d'activation du port de contrôle
   acceptMs: 600000,      // attente de l'écran sur une écoute (maximum de DashLink)
-  relistenMs: 1000,      // délai avant de rouvrir une écoute fermée
+  relistenMs: 1000,      // délai avant de rouvrir une écoute que l'écran n'a jamais rejointe
   kickMs: 2000,          // délai avant de relancer la projection en BLE après une coupure vidéo
   /** Journal détaillé (chaque message JSON reçu). Éteint en roulant : un journal est un réveil de plus. */
   debug: false,
