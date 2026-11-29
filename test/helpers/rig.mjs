@@ -28,7 +28,7 @@ export class Rig {
    * @param {object} [o.tft]            faux écran : services, mtu, notifyStatus, writeStatus(n), pairResult, silent
    * @param {object} [o.bike]           ce que DashLink a choisi : { bluetooth, wifi }
    */
-  constructor({ target = "src", tft = {}, bike = { bluetooth: "00:11:22:33:44:55" } } = {}) {
+  constructor({ target = "src", tft = {}, bike = { bluetooth: "00:11:22:33:44:55" }, cfg = {} } = {}) {
     this.m = kit.manifestOf(manifestFiles());
     this.sandboxLogs = [];
     if (target === "built") {
@@ -41,6 +41,7 @@ export class Rig {
     }
     // Horloge virtuelle pour le module aussi (cadence des écritures BLE).
     vm.runInContext("globalThis.__now = 0; clock.now = () => globalThis.__now;", this.box.ctx);
+    vm.runInContext(`Object.assign(CFG, ${JSON.stringify(cfg)})`, this.box.ctx);
     this.bike = bike;
     this.broker = new kit.Broker(this.m, this.m.permissions, bike);
     this.tft = { services: [{ uuid: SVC, characteristics: [WRITE, NOTIFY] }], mtu: 512, notifyStatus: 0, writeStatus: () => 0, pairResult: 1, silent: false, ...tft };
@@ -56,6 +57,53 @@ export class Rig {
     this.closes = 0;
     this.dispatches = 0;
     this.writeCount = 0;
+    this.listening = new Map();   // écoutes TCP : liaison → port
+    this.sent = [];               // envois TCP : { t, channel, data }
+    this.frames = null;           // dernière demande d'images, ou null
+    this.framesLog = [];
+    this.peerPort = 40000;
+  }
+
+  /** Envois TCP d'une liaison, en hexadécimal. */
+  hex(channel) { return this.sent.filter((s) => s.channel === channel).map((s) => s.data.toString("hex")); }
+
+  /** DashLink a rejoint (ou perdu) le Wi-Fi de la moto. */
+  network(joined = true) {
+    if (joined) {
+      this.broker.bike = { ...this.bike, wifi: { address: "192.168.10.2", prefix: 24 }, gateway: "192.168.10.1" };
+      return this.send({ type: "network", joined: true, address: "192.168.10.2", prefix: 24, broadcast: "192.168.10.255", gateway: "192.168.10.1", ssid: "CQKY_1a2b3c4d5" });
+    }
+    for (const ch of [...this.listening.keys()]) this.broker.closed(ch);
+    this.listening.clear();
+    this.broker.bike = { ...this.bike };
+    return this.send({ type: "network", joined: false });
+  }
+
+  /** L'écran se connecte à une écoute. */
+  connect(channel) {
+    if (!this.listening.has(channel)) throw new Error("pas d'écoute sur " + channel);
+    return this.send({ type: "opened", channel, host: "192.168.10.1", port: this.peerPort++ });
+  }
+
+  /** Octets de l'écran sur une liaison TCP (hexadécimal, texte ou Buffer), découpés par `chunk`. */
+  tcp(channel, what, chunk = 0) {
+    const data = Buffer.isBuffer(what) ? what : Buffer.from(what, "hex");
+    const step = chunk > 0 ? chunk : Math.max(1, data.length);
+    for (let at = 0; at < data.length; at += step) this.queue.push({ type: "recv", channel, host: "192.168.10.1", port: 0, data64: data.subarray(at, at + step).toString("base64") });
+    this.flush();
+    return this;
+  }
+
+  /** L'écran coupe une liaison TCP ; `replaced` : il s'est reconnecté, l'écoute reste. */
+  hangup(channel, extra = {}) {
+    if (!extra.replaced) { this.broker.closed(channel); this.listening.delete(channel); }
+    return this.send({ type: "closed", channel, step: "read", ...extra });
+  }
+
+  /** Une image encodée par DashLink. */
+  frame({ key = false, pts = this.now * 1000, size = 1200, fill = 0x41, format = "h264" } = {}) {
+    const data = Buffer.alloc(size, fill);
+    return this.send({ type: "frame", format, width: this.frames?.width ?? 0, height: this.frames?.height ?? 0, key, pts, data64: data.toString("base64") });
   }
 
   /** Évalue une expression dans le contexte du module (accès aux fonctions et à l'état internes). */
@@ -84,6 +132,7 @@ export class Rig {
     this.actions.push({ t: this.now, ...a });
     switch (a.type) {
       case "open":
+        if (a.server) { this.listening.set(a.channel, a.localPort); break; }
         this.opens++;
         if (this.tft.silent) break;
         this.queue.push({ type: "opened", channel: a.channel });
@@ -104,6 +153,8 @@ export class Rig {
         break;
       }
       case "close": this.closes++; break;
+      case "send": this.sent.push({ t: this.now, channel: a.channel, data: a.data }); break;
+      case "frames": this.frames = a.stop ? null : a; this.framesLog.push({ t: this.now, ...a }); break;
       case "timer":
         if (a.cancel) this.timers.delete(a.id);
         else this.timers.set(a.id, { due: this.now + a.ms, period: a.repeat ? a.ms : 0 });

@@ -20,10 +20,18 @@ D'où deux paliers : **palier 1**, pilote BLE seul ; **palier 2**, projection vi
 réalisables et rejouables avec le kit officiel, manifeste en `"api": 2`, accepté par DashLink à partir de la
 version 369.
 
-**Avancement (2026-11-29)** : F0 à F3 faits (89 tests, 100 % des lignes et 96 % des branches de `src/`).
-Choix pris en route : « Mirror ON » et « DVR ON » ne partent que si `CFG.projection` est vrai (faux tant que
-F11 n'écoute pas les ports TCP) ; le manifeste ne déclare que le Bluetooth, donc DashLink ne cherche pas le
-Wi-Fi de la moto. À vérifier sur la moto : fuseau de `Date` dans le bac à sable (heure envoyée à l'écran).
+**Avancement (2026-11-29)** : F0 à F3, F11 et F12 faits (152 tests, 100 % des lignes et 98 % des branches de
+`src/`). Restent F4 à F9. Rien n'est validé sur une moto.
+
+Choix pris en route, à confirmer sur la moto :
+- les écoutes TCP s'ouvrent à l'événement `network` ; une écoute fermée est rouverte 1 s plus tard ;
+- au Wi-Fi rejoint, et 2 s après une coupure vidéo, le pilote renvoie `get_pairinfo`, « Mirror ON » et
+  « DVR ON » en BLE pour que l'écran relance ses connexions ;
+- la séquence d'activation de 17818 part en un seul envoi (390 octets) ;
+- taille de dalle fixée par réglage (600 × 1024 par défaut), pas détectée ;
+- 30 images/s et battement 15457 à 200 ms par défaut ; le mode adaptatif n'est pas fait (à régler d'après
+  des mesures) ;
+- fuseau de `Date` dans le bac à sable (heure envoyée à l'écran).
 
 ## Arborescence
 

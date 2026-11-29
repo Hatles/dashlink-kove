@@ -13,7 +13,7 @@
     "coverage": "node tools/build.mjs --check && node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-lines=90 --test-coverage-branches=85",
     "check": "node ../dashlink-kit/tools/dashlink.mjs check module",
     "pack": "node tools/build.mjs --check && node ../dashlink-kit/tools/dashlink.mjs pack module",
-    "replay": "node ../dashlink-kit/tools/dashlink.mjs replay module test/fixtures/capture-ble.txt",
+    "replay": "node ../dashlink-kit/tools/dashlink.mjs replay module test/fixtures/capture-projection.txt",
     "push": "node tools/build.mjs --check && node tools/push.mjs"
   }
 }

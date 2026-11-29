@@ -4,10 +4,12 @@
   "name": "Kove (ThinkerRide)",
   "version": "0.1.0",
   "author": "Hatles",
-  "description": "Pilote de l'écran des Kove (800X, 450 Rally) : liaison Bluetooth avec l'écran ThinkerRide.",
+  "description": "Pilote de l'écran des Kove (800X, 450 Rally) : guidage DashLink affiché sur l'écran ThinkerRide.",
   "permissions": [],
   "screen": {
     "main": "moto.js",
+    "wifi": { "tcp": [17818, 15456, 15457] },
+    "frames": { "maxWidth": 1024, "maxHeight": 1024, "maxFps": 30, "formats": ["h264"] },
     "bluetooth": {
       "ble": {
         "0000e0ff-3c17-d293-8e48-14fe2e4da212": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"],

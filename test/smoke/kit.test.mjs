@@ -62,3 +62,17 @@ test("replay : session BLE d'exemple, appairage et battements, rien de refusé",
   assert.doesNotMatch(r, /REFUSÉ|✖|module arrêté|lent :/);
   assert.match(r, /Module resté en marche/);
 });
+
+test("replay : projection (Wi-Fi tardif, trois écoutes, écho, images), rien de refusé", () => {
+  const r = cli(ROOT, "replay", MODULE, path.join(ROOT, "test", "fixtures", "capture-projection.txt"), "--full");
+  assert.match(r, /rejoint après le démarrage/);
+  for (const [ch, port] of [["ctl", 17818], ["vid", 15456], ["beat", 15457]]) assert.match(r, new RegExp(`écoute ${ch} sur 192\.168\.10\.20:${port}`));
+  assert.match(r, /→ ctl {2}eefd00000026/);                                   // TUC GET à la connexion
+  assert.equal((r.match(/→ ctl {2}020100000000\n/g) ?? []).length, 4);         // un écho par battement de l'écran
+  assert.match(r, /→ ctl {2}01010000000001170000000400000002011200000100/);    // séquence d'activation
+  assert.match(r, /→ vid {2}616e64726f6964(00){58}02580400\n/);                // en-tête de 69 octets
+  assert.match(r, /images demandées : 600×1024, 30\/s, h264/);
+  assert.match(r, /ÉTAT connecté : Écran Kove : guidage affiché/);
+  assert.doesNotMatch(r, /REFUSÉ|✖|module arrêté|lent :/);
+  assert.match(r, /Module resté en marche/);
+});

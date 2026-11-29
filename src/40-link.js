@@ -78,7 +78,7 @@ function linkFail(close) {
   const steps = CFG.backoffMs, delay = steps[Math.min(link.attempt, steps.length - 1)];
   link.attempt++;
   timer('rc', delay);
-  setStatus(false, 'Écran Kove hors de portée, nouvel essai…');
+  if (!video.open) setStatus(false, 'Écran Kove hors de portée, nouvel essai…');
 }
 
 function linkOnClosed(e) {

@@ -2,9 +2,20 @@
 // ---- socle : réglages, actions du lot en cours, registre des fonctionnalités ----------------------------
 
 const CFG = {
-  /** Projection (paliers F11 et F12) : envoie « Mirror ON » et « DVR ON » après l'appairage. Éteint tant que
-   *  le module n'écoute pas les ports TCP : l'écran chercherait à s'y connecter pour rien. */
-  projection: false,
+  /** Projection : « Mirror ON » et « DVR ON » après l'appairage, écoutes TCP dès que le Wi-Fi est rejoint.
+   *  À false, le pilote reste en Bluetooth seul. */
+  projection: true,
+  /** Dalle : 600 × 1024 (800X), 1024 × 600 (450 Rally). */
+  width: 600,
+  height: 1024,
+  /** Images par seconde demandées à DashLink. 30 est le seul rythme vérifié sur une moto ; moins économise la batterie. */
+  fps: 30,
+  wifiBeatMs: 200,       // battement du port 15457 (l'appli officielle est à 450 ms)
+  videoBeatMs: 2000,     // battement dans le flux vidéo
+  activateMs: 100,       // délai avant la séquence d'activation du port de contrôle
+  acceptMs: 600000,      // attente de l'écran sur une écoute (maximum de DashLink)
+  relistenMs: 1000,      // délai avant de rouvrir une écoute fermée
+  kickMs: 2000,          // délai avant de relancer la projection en BLE après une coupure vidéo
   /** Journal détaillé (chaque message JSON reçu). Éteint en roulant : un journal est un réveil de plus. */
   debug: false,
   mtu: 512,

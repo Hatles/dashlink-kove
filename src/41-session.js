@@ -12,7 +12,7 @@ function sessionReady() {
   txEnqueueJson(MSG.clock(formatTime(new Date()), -1), 'clock');
   timer('hb', CFG.heartbeatMs, true);
   timer('pf', CFG.pairFallbackMs);
-  setStatus(true, 'Écran Kove connecté');
+  statusRefresh();
   each('onReady');
 }
 

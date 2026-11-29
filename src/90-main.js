@@ -8,9 +8,11 @@ function handle(e) {
       break;
     case 'opened':
       if (e.channel === CH_BLE) linkOnOpened();
+      else wifiOnOpened(e);
       break;
     case 'closed':
       if (e.channel === CH_BLE) linkOnClosed(e);
+      else wifiOnClosed(e);
       break;
     case 'ble':
       if (e.channel !== CH_BLE) break;
@@ -18,24 +20,30 @@ function handle(e) {
       else if (e.op === 'notify') linkOnNotifyResult(e);
       else if (e.op === 'write') txOnWriteResult(e.status);
       break;
+    case 'frame':
+      videoOnFrame(e);
+      break;
     case 'recv':
+      if (e.channel === CH_CTL) { if (wifi.lis.ctl === 'open') ctlOnRecv(e.data); break; }
       // Le rejeu du kit ne donne pas la caractéristique : sans elle, tout ce qui vient du lien BLE est pris.
       if (e.channel === CH_BLE && link.state === 'ready' && (!e.characteristic || String(e.characteristic).toLowerCase() === CHR_NOTIFY)) rx.push(e.data, sessionOnJson);
       break;
     case 'timer':
       if (e.id === 'tx') txOnTimer();
       else if (e.id === 'rc') linkOnRetry();
-      else if (!sessionOnTimer(e.id)) each('onTimer', e.id);
+      else if (!sessionOnTimer(e.id) && !wifiOnTimer(e.id)) each('onTimer', e.id);
       break;
     case 'ride':
       if (link.state === 'ready') each('onRide', e);
       break;
     case 'network':
+      wifiOnNetwork(e);
       each('onNetwork', e);
       break;
     case 'refused':
       log('refusé par DashLink : ' + e.reasons.join(' | '), 'warn');
       linkOnRefused();
+      wifiOnRefused(e.reasons);
       break;
     case 'stop':
       sessionStop();

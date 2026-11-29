@@ -1,0 +1,14 @@
+# module: io.github.hatles.kove
+# écran: faux écran Kove 2026 (session écrite à la main d'après docs/KOVE-PROTOCOL.md, valeurs fictives)
+# passerelle: 192.168.10.1
+# mtu: 512
+# Les octets reçus sur « vid » et « beat » sont factices : le rejeu du kit n'ouvre une écoute qu'au premier paquet de l'écran.
+260	<	ble	7b226d73675f6964223a32372c2266756e63223a2250414952222c22616374223a2273656e645f70616972726573756c74222c22726573756c74223a317d
+#! 900 Wi-Fi rejoint : 192.168.10.2/24
+1500	<	ctl	020100000000
+1700	<	beat	00
+1800	<	vid	00
+2500	<	ctl	020100000000
+3500	<	ctl	020100000000
+4500	<	ctl	eefd000000267b226d73675f6964223a32372c2266756e63223a22545543222c22616374223a2253454e44222c22747563223a2278227dff
+5500	<	ctl	020100000000

@@ -1,0 +1,75 @@
+'use strict';
+// ---- vidéo (port 15456) et battement dédié (port 15457) -------------------------------------------------
+//
+// Aucun chiffrement dans ce protocole : la batterie se joue sur trois choses, toutes ici.
+//  1. Pas d'image sans écran : DashLink n'encode que tant que le port vidéo est ouvert.
+//  2. Aucun travail par image : `frame.data` part tel quel (H.264 Annex B), sans copie ni lecture des NAL.
+//  3. Une seule minuterie : le battement de 15457. Le battement de 2 s du port vidéo est accroché aux images
+//     (leur horodatage `pts`) ; la minuterie ne le remplace que si aucune image n'est passée.
+
+const video = { open: false, needKey: true, lastBeatPts: -1, beatSinceCheck: false, frames: 0, skipped: 0 };
+const beat = { open: false, timer: false, ticks: 0 };
+
+function statusRefresh() {
+  if (video.open) setStatus(true, 'Écran Kove : guidage affiché');
+  else if (link.state === 'ready') setStatus(true, 'Écran Kove connecté');
+}
+
+/** La minuterie « wf » tourne tant qu'un des deux ports est ouvert, et seulement là. */
+function beatEnsure() {
+  const want = beat.open || video.open;
+  if (want && !beat.timer) { beat.timer = true; beat.ticks = 0; timer('wf', CFG.wifiBeatMs, true); }
+  else if (!want && beat.timer) { beat.timer = false; cancelTimer('wf'); }
+}
+
+function beatUp() { beat.open = true; beatEnsure(); }
+function beatDown() { beat.open = false; beatEnsure(); }
+
+function beatTick() {
+  if (!beat.timer) return;
+  if (beat.open) out.push({ type: 'send', channel: CH_BEAT, data: HEARTBEAT });
+  if (++beat.ticks * CFG.wifiBeatMs < CFG.videoBeatMs) return;
+  beat.ticks = 0;
+  // Secours : image fixe, DashLink n'a rien envoyé depuis 2 s, le port vidéo doit quand même battre.
+  if (video.open && !video.beatSinceCheck) out.push({ type: 'send', channel: CH_VID, data: HEARTBEAT });
+  video.beatSinceCheck = false;
+}
+
+/** L'écran vient d'ouvrir le port vidéo : en-tête de 69 octets une fois, puis on demande les images. */
+function videoUp() {
+  video.open = true; video.needKey = true; video.lastBeatPts = -1; video.beatSinceCheck = true;
+  out.push({ type: 'send', channel: CH_VID, data: videoHeader(CFG.width, CFG.height) });
+  out.push({ type: 'frames', width: CFG.width, height: CFG.height, fps: CFG.fps, format: 'h264' });
+  beatEnsure();
+  statusRefresh();
+}
+
+function videoDown() {
+  if (!video.open) return;
+  video.open = false;
+  out.push({ type: 'frames', stop: true });
+  beatEnsure();
+  statusRefresh();
+}
+
+/** Chemin chaud : une image encodée par DashLink. Rien d'autre que des `send`. */
+function videoOnFrame(e) {
+  if (!video.open || e.format !== 'h264') return;
+  if (video.needKey) {
+    // Après une (re)connexion le décodeur de l'écran ne peut partir que d'une image clé.
+    if (!e.key) { video.skipped++; return; }
+    video.needKey = false;
+  }
+  const d = e.data, n = d.length;
+  if (n <= MAX_SEND) out.push({ type: 'send', channel: CH_VID, data: d });
+  else for (let at = 0; at < n; at += MAX_SEND) out.push({ type: 'send', channel: CH_VID, data: d.subarray(at, Math.min(n, at + MAX_SEND)) });
+  video.frames++;
+  // Battement du port vidéo toutes les 2 s, toujours entre deux images, jamais au milieu.
+  const pts = e.pts;
+  if (video.lastBeatPts < 0 || pts < video.lastBeatPts) video.lastBeatPts = pts;
+  else if (pts - video.lastBeatPts >= CFG.videoBeatMs * 1000) {
+    out.push({ type: 'send', channel: CH_VID, data: HEARTBEAT });
+    video.lastBeatPts = pts;
+    video.beatSinceCheck = true;
+  }
+}

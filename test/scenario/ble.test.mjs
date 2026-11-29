@@ -15,7 +15,8 @@ const DVR_ON = '{"msg_id":25,"msg_type":21,"msg_source":2,"status":1}';
 const ALT = "0000e0ff-4017-d293-8e48-14fe2e4da212";
 
 for (const target of TARGETS) describe(`BLE (${target})`, () => {
-  const opt = (o = {}) => ({ target, ...o });
+  // Bluetooth seul : la projection (Wi-Fi) a ses propres scénarios dans wifi.test.mjs.
+  const opt = (o = {}) => ({ target, cfg: { projection: false }, ...o });
 
   test("ouverture : MTU 512, priorité équilibrée, notifications sur FFE2", () => {
     const rig = new Rig(opt()).start();

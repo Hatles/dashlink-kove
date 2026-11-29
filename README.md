@@ -3,9 +3,16 @@
 Pilote d'écran [DashLink](https://dashlink.quentin-sixt.workers.dev/developpeurs/) pour les Kove (écrans
 ThinkerRide : 800X, 450 Rally). Module en `"api": 2` : il faut **DashLink 369 ou plus récent**.
 
-État : liaison Bluetooth (F0 à F3 de [PLAN.md](PLAN.md)). Le pilote se connecte à l'écran en BLE, envoie
-l'initialisation, suit l'appairage et tient le battement de 5 s. La télémétrie, le guidage et la projection
-vidéo viennent ensuite.
+État (voir [PLAN.md](PLAN.md)) :
+
+- **Bluetooth** (F0 à F3) : connexion BLE, initialisation, appairage, battement de 5 s.
+- **Projection** (F11, F12) : quand DashLink a rejoint le Wi-Fi de la moto, le pilote écoute les ports 17818,
+  15456 et 15457, fait la poignée de main de contrôle (écho du battement compris) et transmet les images du
+  guidage encodées par DashLink.
+- Pas encore : télémétrie, guidage par flèches, musique (F4 à F9).
+
+Rien n'a encore été validé sur une moto. Réglages dans `src/05-core.js` : `width` / `height` (600 × 1024 pour
+la 800X, 1024 × 600 pour la 450 Rally), `fps`, `projection` (à `false` : Bluetooth seul, sans Wi-Fi).
 
 ## Organisation
 
@@ -22,8 +29,9 @@ Aucune dépendance npm ; Node 18 ou plus (22 ou plus pour les seuils de couvertu
 ```
 npm run build       src/ → module/moto.js
 npm test            build à jour + tous les tests
+npm run push        envoie module/ sur le téléphone (adb)
 npm run coverage    tests + seuils (90 % des lignes, 85 % des branches)
-npm run replay      rejoue test/fixtures/capture-ble.txt avec l'outil du kit
+npm run replay      rejoue test/fixtures/capture-projection.txt avec l'outil du kit
 npm run pack        → io.github.hatles.kove-<version>.dlx
 ```
 
