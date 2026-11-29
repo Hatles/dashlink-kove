@@ -25,7 +25,7 @@ version 369.
 Restent F4 à F9.
 
 Publication : dépôt GitHub public (Apache-2.0) ; 0.2.0 déposée au catalogue DashLink le 2026-11-29 puis relue,
-0.2.2 préparée pour répondre à la relecture (état « DVR » retiré, 450 Rally marquée non essayée).
+0.2.2 déposée le même jour pour répondre à la relecture (état « DVR » retiré, 450 Rally marquée non essayée).
 
 Validé sur une Kove 800X (Pixel 9, DashLink 374 puis 376) :
 - Bluetooth : service `e0ff-3c17`, MTU obtenu 247, appairage, battement 5 s ; l'écran envoie du JSON indenté
