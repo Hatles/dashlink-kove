@@ -28,7 +28,8 @@ function beatDown() { beat.open = false; beatEnsure(); }
 function beatTick() {
   if (!beat.timer) return;
   if (beat.open) out.push({ type: 'send', channel: CH_BEAT, data: HEARTBEAT });
-  if (++beat.ticks * CFG.wifiBeatMs < CFG.videoBeatMs) return;
+  // Le port vidéo doit battre au moins toutes les 2 s : on n'attend pas le battement qui dépasserait.
+  if ((++beat.ticks + 1) * CFG.wifiBeatMs <= CFG.videoBeatMs) return;
   beat.ticks = 0;
   // Secours : image fixe, DashLink n'a rien envoyé depuis 2 s, le port vidéo doit quand même battre.
   if (video.open && !video.beatSinceCheck) out.push({ type: 'send', channel: CH_VID, data: HEARTBEAT });

@@ -25,12 +25,12 @@ version 369.
 
 Choix pris en route, à confirmer sur la moto :
 - les écoutes TCP s'ouvrent à l'événement `network` ; une écoute fermée est rouverte 1 s plus tard ;
-- au Wi-Fi rejoint, et 2 s après une coupure vidéo, le pilote renvoie `get_pairinfo`, « Mirror ON » et
-  « DVR ON » en BLE pour que l'écran relance ses connexions ;
+- au Wi-Fi rejoint, et 2 s après une coupure vidéo, le pilote renvoie `get_pairinfo` et « Mirror ON »
+  en BLE pour que l'écran relance ses connexions ;
 - la séquence d'activation de 17818 part en un seul envoi (390 octets) ;
 - taille de dalle fixée par réglage (600 × 1024 par défaut), pas détectée ;
-- 10 images/s par défaut, validé sur la 800X le 2026-11-29 (DashLink ne dessine que 4 nouvelles images par
-  seconde) ; battement 15457 à 200 ms ; le mode adaptatif n'est pas fait ;
+- 10 images/s par défaut, validé sur la 800X le 2026-11-29 (DashLink dessine jusqu'à 10 nouvelles images par
+  seconde) ; battement 15457 à 450 ms (validé sur la 800X) ; le mode adaptatif n'est pas fait ;
 - fuseau de `Date` dans le bac à sable (heure envoyée à l'écran).
 
 ## Arborescence

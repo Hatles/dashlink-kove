@@ -2,7 +2,7 @@
   "api": 2,
   "id": "io.github.hatles.kove",
   "name": "Kove (ThinkerRide)",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "Hatles",
   "description": "Pilote de l'écran ThinkerRide des Kove : guidage DashLink affiché sur l'écran. Essayé sur la 800X ; 450 Rally non essayée.",
   "permissions": [],

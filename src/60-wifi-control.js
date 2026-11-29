@@ -25,17 +25,11 @@ function wifiListen() {
   }
 }
 
-/** « Mirror ON », et l'état « DVR » de l'appli de référence si CFG.dvr. */
-function projectionOn() {
-  txEnqueueJson(MSG.mirror(true), 'mirror');
-  if (CFG.dvr) txEnqueueJson(MSG.dvr(true), 'dvr');
-}
-
 /** Redemande à l'écran d'ouvrir la projection (en BLE) : il relance alors ses connexions TCP. */
 function projectionKick() {
   if (link.state !== 'ready' || !session.paired) return;
   txEnqueueJson(MSG.pairInfo(), 'pair');
-  projectionOn();
+  txEnqueueJson(MSG.mirror(true), 'mirror');
 }
 
 function wifiOnNetwork(/** @type {NetworkEvent} */ e) {

@@ -21,7 +21,7 @@ function sessionPaired(/** @type {"screen" | "fallback"} */ by) {
   if (session.paired) return;
   session.paired = true; session.pairedBy = by;
   if (by !== 'fallback') cancelTimer('pf');
-  if (CFG.projection) projectionOn();
+  if (CFG.projection) txEnqueueJson(MSG.mirror(true), 'mirror');
   each('onPaired');
 }
 
@@ -61,8 +61,7 @@ function sessionDown(/** @type {boolean} */ wasReady) {
   each('onClosed');
 }
 
-/** Arrêt : DashLink n'exécute que les `send` et 4 `bleWrite` (api 2). On éteint la projection si on l'avait allumée.
- *  L'état « DVR » n'est pas touché : le module ne l'éteint jamais. */
+/** Arrêt : DashLink n'exécute que les `send` et 4 `bleWrite` (api 2). On éteint la projection si on l'avait allumée. */
 function sessionStop() {
   each('onStop');
   if (link.state !== 'ready' || !CFG.projection || !session.paired) return;

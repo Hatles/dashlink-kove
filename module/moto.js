@@ -1,5 +1,5 @@
 /*
- * Pilote d'écran DashLink pour les Kove (écrans ThinkerRide), version 0.2.1.
+ * Pilote d'écran DashLink pour les Kove (écrans ThinkerRide), version 0.2.2.
  * Fichier généré par tools/build.mjs à partir de src/ : modifie les sources, pas ce fichier.
  */
 'use strict';
@@ -90,10 +90,6 @@ const CFG = {
   /** Projection : « Mirror ON » après l'appairage, écoutes TCP dès que le Wi-Fi est rejoint.
    *  À false, le pilote reste en Bluetooth seul. */
   projection: true,
-  /** Avec « Mirror ON », envoyer aussi l'état 21 (« DVR ») comme l'appli de référence. C'est un état annoncé par
-   *  le téléphone (msg_source 2) : « DVR record status » dans les notes de KoveMirror, « CarLife / projection
-   *  connection status » dans son portage iOS. Aucune source ne dit s'il est nécessaire. Le module ne l'éteint jamais. */
-  dvr: true,
   /** Dalle : 600 × 1024 (800X), 1024 × 600 (450 Rally). */
   width: 600,
   height: 1024,
@@ -106,7 +102,7 @@ const CFG = {
   insets: { top: 115, bottom: 91, left: 0, right: 0 },
   /** Débit vidéo en bit/s ; 0 : celui de DashLink, selon la taille (environ 2,4 Mbit/s en 600 × 1024). */
   bitrate: 0,
-  wifiBeatMs: 200,       // battement du port 15457 (l'appli officielle est à 450 ms)
+  wifiBeatMs: 450,       // battement du port 15457 : valeur du protocole d'origine, validée sur une 800X (KoveMirror : 200)
   videoBeatMs: 2000,     // battement dans le flux vidéo
   activateMs: 100,       // délai avant la séquence d'activation du port de contrôle
   acceptMs: 600000,      // attente de l'écran sur une écoute (maximum de DashLink)
@@ -188,7 +184,6 @@ const MSG = {
   clock: (/** @type {string} */ time, /** @type {number} */ tag) => ({ msg_id: 11, time: time, tag: tag }),
   heartbeat: () => ({ msg_id: 25, msg_type: 24, msg_source: 2, status: 1 }),
   mirror: (/** @type {boolean} */ on) => ({ msg_id: 25, msg_type: 23, msg_source: 2, status: on ? 1 : 0 }),
-  dvr: (/** @type {boolean} */ on) => ({ msg_id: 25, msg_type: 21, msg_source: 2, status: on ? 1 : 0 }),
   tucGet: () => ({ msg_id: 27, func: 'TUC', act: 'GET' }),
   carInfo: () => ({ msg_id: 27, func: 'CAR_INFO', act: 'get_car_info' }),
   telemetry: (/** @type {number} */ item) => ({ msg_id: 10, item: item }),
@@ -487,7 +482,7 @@ function sessionPaired(/** @type {"screen" | "fallback"} */ by) {
   if (session.paired) return;
   session.paired = true; session.pairedBy = by;
   if (by !== 'fallback') cancelTimer('pf');
-  if (CFG.projection) projectionOn();
+  if (CFG.projection) txEnqueueJson(MSG.mirror(true), 'mirror');
   each('onPaired');
 }
 
@@ -527,8 +522,7 @@ function sessionDown(/** @type {boolean} */ wasReady) {
   each('onClosed');
 }
 
-/** Arrêt : DashLink n'exécute que les `send` et 4 `bleWrite` (api 2). On éteint la projection si on l'avait allumée.
- *  L'état « DVR » n'est pas touché : le module ne l'éteint jamais. */
+/** Arrêt : DashLink n'exécute que les `send` et 4 `bleWrite` (api 2). On éteint la projection si on l'avait allumée. */
 function sessionStop() {
   each('onStop');
   if (link.state !== 'ready' || !CFG.projection || !session.paired) return;
@@ -563,17 +557,11 @@ function wifiListen() {
   }
 }
 
-/** « Mirror ON », et l'état « DVR » de l'appli de référence si CFG.dvr. */
-function projectionOn() {
-  txEnqueueJson(MSG.mirror(true), 'mirror');
-  if (CFG.dvr) txEnqueueJson(MSG.dvr(true), 'dvr');
-}
-
 /** Redemande à l'écran d'ouvrir la projection (en BLE) : il relance alors ses connexions TCP. */
 function projectionKick() {
   if (link.state !== 'ready' || !session.paired) return;
   txEnqueueJson(MSG.pairInfo(), 'pair');
-  projectionOn();
+  txEnqueueJson(MSG.mirror(true), 'mirror');
 }
 
 function wifiOnNetwork(/** @type {NetworkEvent} */ e) {
@@ -779,7 +767,8 @@ function beatDown() { beat.open = false; beatEnsure(); }
 function beatTick() {
   if (!beat.timer) return;
   if (beat.open) out.push({ type: 'send', channel: CH_BEAT, data: HEARTBEAT });
-  if (++beat.ticks * CFG.wifiBeatMs < CFG.videoBeatMs) return;
+  // Le port vidéo doit battre au moins toutes les 2 s : on n'attend pas le battement qui dépasserait.
+  if ((++beat.ticks + 1) * CFG.wifiBeatMs <= CFG.videoBeatMs) return;
   beat.ticks = 0;
   // Secours : image fixe, DashLink n'a rien envoyé depuis 2 s, le port vidéo doit quand même battre.
   if (video.open && !video.beatSinceCheck) out.push({ type: 'send', channel: CH_VID, data: HEARTBEAT });

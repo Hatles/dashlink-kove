@@ -10,7 +10,6 @@ const ACTIVATION = "010100000000" + "01170000000400000002" + "011200000100" + Bu
   + "010e00000000" + "011100000000" + NAVI(2) + NAVI(1);
 const framed = (o) => { const p = Buffer.from(JSON.stringify(o)); const h = Buffer.from([0xee, 0xfd, 0, 0, p.length >> 8, p.length & 255]); return Buffer.concat([h, p, Buffer.from([0xff])]); };
 const MIRROR_ON = '{"msg_id":25,"msg_type":23,"msg_source":2,"status":1}';
-const DVR_ON = '{"msg_id":25,"msg_type":21,"msg_source":2,"status":1}';
 const PAIR_INFO = '{"msg_id":27,"func":"PAIR","act":"get_pairinfo"}';
 
 for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
@@ -22,11 +21,11 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
   const projecting = (o) => { const rig = controlled(o).connect("beat").connect("vid"); rig.frame({ key: true }); return rig; };
   const seen = (rig) => rig.eval("globalThis.__seen = []; FEATURES.push({ onJson: (m) => __seen.push(m) })");
 
-  test("avant le Wi-Fi : « Mirror ON » et « DVR ON » en BLE, aucune écoute", () => {
+  test("avant le Wi-Fi : « Mirror ON » en BLE, aucune écoute", () => {
     const rig = new Rig({ target }).start();
     rig.advance(1000);
     const texts = rig.texts();
-    assert.equal(texts.indexOf(DVR_ON), texts.indexOf(MIRROR_ON) + 1);
+    assert.ok(texts.includes(MIRROR_ON));
     assert.equal(rig.listening.size, 0);
     assert.deepEqual(rig.refused, []);
   });
@@ -38,7 +37,7 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.ok(opens.every((a) => a.kind === "tcp" && a.acceptTimeoutMs === 600_000));
     const before = rig.writes.length;
     rig.advance(1000);
-    assert.deepEqual(rig.texts().slice(before - 1).filter((t) => [PAIR_INFO, MIRROR_ON, DVR_ON].includes(t)), [PAIR_INFO, MIRROR_ON, DVR_ON]);
+    assert.deepEqual(rig.texts().slice(before - 1).filter((t) => [PAIR_INFO, MIRROR_ON].includes(t)), [PAIR_INFO, MIRROR_ON]);
     assert.deepEqual(rig.refused, []);
     assert.equal(rig.frames, null);
   });
@@ -232,8 +231,8 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     const before = rig.sent.length;
     rig.advance(6000);
     const vid = rig.sent.slice(before).filter((s) => s.channel === "vid");
-    assert.deepEqual(vid.map((s) => s.data.toString("hex")), [HB, HB]);    // le premier tour de 2 s est couvert par l'ouverture
-    assert.deepEqual(vid.map((s) => s.t - rig.sent[before - 1].t), [4000, 6000]);
+    assert.deepEqual(vid.map((s) => s.data.toString("hex")), [HB, HB]);    // le premier tour est couvert par l'ouverture
+    assert.deepEqual(vid.map((s) => s.t - rig.sent[before - 1].t), [3600, 5400]);                // 4 battements de 450 ms : jamais plus de 2 s sans rien
   });
 
   test("vidéo : les images hors session ou d'un autre format sont ignorées", () => {
@@ -244,20 +243,20 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.equal(rig.hex("vid").length, 1);
   });
 
-  test("battement dédié : toutes les 200 ms tant que l'écran est sur 15457, plus rien après", () => {
+  test("battement dédié : toutes les 450 ms tant que l'écran est sur 15457, plus rien après", () => {
     const rig = controlled().connect("beat");
     rig.advance(2000);
     const beats = rig.sent.filter((s) => s.channel === "beat");
-    assert.equal(beats.length, 10);
+    assert.equal(beats.length, 4);
     assert.ok(beats.every((s) => s.data.toString("hex") === HB));
-    assert.deepEqual(beats.map((s) => s.t).slice(0, 3), [1300, 1500, 1700]);
+    assert.deepEqual(beats.map((s) => s.t).slice(0, 3), [1550, 2000, 2450]);
     rig.hangup("beat", { replaced: true });
     assert.ok(!rig.timers.has("wf"));
     rig.send({ type: "timer", id: "wf" });                       // minuterie déjà partie : sans effet
     rig.advance(2000);
-    assert.equal(rig.sent.filter((s) => s.channel === "beat").length, 10);
+    assert.equal(rig.sent.filter((s) => s.channel === "beat").length, 4);
     rig.connect("beat").advance(1000);
-    assert.equal(rig.sent.filter((s) => s.channel === "beat").length, 15);
+    assert.equal(rig.sent.filter((s) => s.channel === "beat").length, 6);
   });
 
   test("coupure vidéo : images arrêtées, écoute rouverte dans le même lot, projection relancée en BLE après 2 s", () => {
@@ -276,7 +275,7 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.ok(!rig.timers.has("wl"));
     const before = rig.writes.length;
     rig.advance(2500);
-    assert.deepEqual(rig.texts().slice(before).filter((t) => t !== '{"msg_id":25,"msg_type":24,"msg_source":2,"status":1}'), [PAIR_INFO, MIRROR_ON, DVR_ON]);
+    assert.deepEqual(rig.texts().slice(before).filter((t) => t !== '{"msg_id":25,"msg_type":24,"msg_source":2,"status":1}'), [PAIR_INFO, MIRROR_ON]);
     // L'écran revient : nouvel en-tête, nouvelle demande d'images, attente d'une image clé.
     rig.connect("vid");
     assert.equal(rig.hex("vid").filter((h) => h.startsWith("616e64726f6964")).length, 2);
@@ -382,7 +381,7 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     const sent = rig.sent.slice(s0);
     const count = (ch) => sent.filter((s) => s.channel === ch).length;
     assert.equal(count("ctl"), 10);                               // les échos, rien d'autre
-    assert.equal(count("beat"), 50);                              // 5 par seconde
+    assert.equal(count("beat"), 22);                              // un toutes les 450 ms
     assert.ok(count("vid") >= frames && count("vid") <= frames + 6, "images + battements de 2 s");
     assert.deepEqual(rig.timerIds(), ["hb", "wf"]);
     assert.equal(rig.logs.length, l0);
@@ -401,7 +400,7 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.ok(rig.logs.some((l) => /vidéo envoyée : 1[01] images dont [12] clés, 1[01]\d\d kbit\/s sur 5 s/.test(l.text)), rig.logs.map((l) => l.text).filter((t) => t.startsWith("vidéo")).join(" | "));
   });
 
-  test("arrêt en projection : « Mirror OFF » en BLE, et rien d'autre (l'état « DVR » n'est jamais éteint)", () => {
+  test("arrêt en projection : « Mirror OFF » en BLE, et rien d'autre", () => {
     const rig = projecting();
     const w = rig.writes.length, s = rig.sent.length;
     rig.stop();
@@ -409,13 +408,12 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.equal(rig.sent.length, s);
   });
 
-  test("CFG.dvr éteint (essai) : « Mirror ON » seul, la projection s'ouvre quand même côté module", () => {
-    const rig = new Rig({ target, cfg: { dvr: false } }).start();
-    rig.advance(1000);
-    rig.network(true).connect("ctl").connect("vid");
-    assert.ok(rig.texts().includes(MIRROR_ON));
+  test("l'état 21 (« DVR ») n'est jamais envoyé, de l'appairage à l'arrêt", () => {
+    const rig = projecting();
+    rig.advance(10_000);
+    rig.hangup("vid").advance(3000);
+    rig.stop();
     assert.ok(!rig.texts().some((t) => t.includes('"msg_type":21')));
-    assert.equal(rig.frames.fps, 10);
   });
 });
 

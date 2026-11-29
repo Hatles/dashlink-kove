@@ -11,7 +11,7 @@ const INIT = [
 const CLOCK = /^\{"msg_id":11,"time":"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d","tag":-1\}$/;
 const HB = '{"msg_id":25,"msg_type":24,"msg_source":2,"status":1}';
 const MIRROR_ON = '{"msg_id":25,"msg_type":23,"msg_source":2,"status":1}';
-const DVR_ON = '{"msg_id":25,"msg_type":21,"msg_source":2,"status":1}';
+const STATE_21 = '"msg_type":21';   // « DVR » de l'appli de référence : jamais envoyé (inutile, essayé sur une 800X)
 const ALT = "0000e0ff-4017-d293-8e48-14fe2e4da212";
 
 for (const target of TARGETS) describe(`BLE (${target})`, () => {
@@ -133,19 +133,19 @@ for (const target of TARGETS) describe(`BLE (${target})`, () => {
     assert.equal(rig.eval("session.pairedBy"), "fallback");
   });
 
-  test("projection éteinte (défaut) : ni « Mirror ON » ni « DVR ON »", () => {
+  test("projection éteinte (défaut) : pas de « Mirror ON »", () => {
     const rig = ready(opt());
     rig.advance(10_000);
     assert.ok(!rig.texts().includes(MIRROR_ON));
-    assert.ok(!rig.texts().includes(DVR_ON));
+    assert.ok(!rig.texts().some((t) => t.includes(STATE_21)));
   });
 
-  test("projection allumée : « Mirror ON » puis « DVR ON » après l'appairage ; à l'arrêt, seul « Mirror OFF »", () => {
+  test("projection allumée : « Mirror ON » après l'appairage, « Mirror OFF » à l'arrêt, jamais l'état 21 (« DVR »)", () => {
     const rig = new Rig(opt());
     rig.eval("CFG.projection = true");
     rig.start().advance(1000);
     const texts = rig.texts();
-    assert.equal(texts.indexOf(DVR_ON), texts.indexOf(MIRROR_ON) + 1);
+    assert.ok(!texts.some((t) => t.includes(STATE_21)));
     assert.ok(texts.indexOf(MIRROR_ON) > 0);
     const before = rig.writes.length;
     rig.stop();

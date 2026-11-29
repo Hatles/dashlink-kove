@@ -57,8 +57,6 @@ test("messages JSON : texte exact, clés dans l'ordre du protocole", () => {
   assert.equal(text("MSG.heartbeat()"), '{"msg_id":25,"msg_type":24,"msg_source":2,"status":1}');
   assert.equal(text("MSG.mirror(true)"), '{"msg_id":25,"msg_type":23,"msg_source":2,"status":1}');
   assert.equal(text("MSG.mirror(false)"), '{"msg_id":25,"msg_type":23,"msg_source":2,"status":0}');
-  assert.equal(text("MSG.dvr(true)"), '{"msg_id":25,"msg_type":21,"msg_source":2,"status":1}');
-  assert.equal(text("MSG.dvr(false)"), '{"msg_id":25,"msg_type":21,"msg_source":2,"status":0}');
   assert.equal(text("MSG.tucGet()"), '{"msg_id":27,"func":"TUC","act":"GET"}');
   assert.equal(text("MSG.carInfo()"), '{"msg_id":27,"func":"CAR_INFO","act":"get_car_info"}');
   assert.equal(text("MSG.telemetry(3)"), '{"msg_id":10,"item":3}');

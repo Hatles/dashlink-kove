@@ -5,10 +5,6 @@ const CFG = {
   /** Projection : « Mirror ON » après l'appairage, écoutes TCP dès que le Wi-Fi est rejoint.
    *  À false, le pilote reste en Bluetooth seul. */
   projection: true,
-  /** Avec « Mirror ON », envoyer aussi l'état 21 (« DVR ») comme l'appli de référence. C'est un état annoncé par
-   *  le téléphone (msg_source 2) : « DVR record status » dans les notes de KoveMirror, « CarLife / projection
-   *  connection status » dans son portage iOS. Aucune source ne dit s'il est nécessaire. Le module ne l'éteint jamais. */
-  dvr: true,
   /** Dalle : 600 × 1024 (800X), 1024 × 600 (450 Rally). */
   width: 600,
   height: 1024,
@@ -21,7 +17,7 @@ const CFG = {
   insets: { top: 115, bottom: 91, left: 0, right: 0 },
   /** Débit vidéo en bit/s ; 0 : celui de DashLink, selon la taille (environ 2,4 Mbit/s en 600 × 1024). */
   bitrate: 0,
-  wifiBeatMs: 200,       // battement du port 15457 (l'appli officielle est à 450 ms)
+  wifiBeatMs: 450,       // battement du port 15457 : valeur du protocole d'origine, validée sur une 800X (KoveMirror : 200)
   videoBeatMs: 2000,     // battement dans le flux vidéo
   activateMs: 100,       // délai avant la séquence d'activation du port de contrôle
   acceptMs: 600000,      // attente de l'écran sur une écoute (maximum de DashLink)

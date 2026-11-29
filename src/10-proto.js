@@ -22,7 +22,6 @@ const MSG = {
   clock: (/** @type {string} */ time, /** @type {number} */ tag) => ({ msg_id: 11, time: time, tag: tag }),
   heartbeat: () => ({ msg_id: 25, msg_type: 24, msg_source: 2, status: 1 }),
   mirror: (/** @type {boolean} */ on) => ({ msg_id: 25, msg_type: 23, msg_source: 2, status: on ? 1 : 0 }),
-  dvr: (/** @type {boolean} */ on) => ({ msg_id: 25, msg_type: 21, msg_source: 2, status: on ? 1 : 0 }),
   tucGet: () => ({ msg_id: 27, func: 'TUC', act: 'GET' }),
   carInfo: () => ({ msg_id: 27, func: 'CAR_INFO', act: 'get_car_info' }),
   telemetry: (/** @type {number} */ item) => ({ msg_id: 10, item: item }),
