@@ -1,0 +1,11 @@
+dashlink-kove : pilote d'écran DashLink pour les Kove (écrans ThinkerRide)
+Copyright 2026 Hatles
+
+Sous licence Apache, version 2.0 (voir LICENSE).
+
+Le protocole Kove / ThinkerRide mis en œuvre ici est celui documenté par le même auteur dans
+open-cfmoto (docs/KOVE-PROTOCOL.md, https://github.com/Hatles/open-cfmoto). Aucun code d'open-cfmoto
+n'est repris dans ce dépôt.
+
+Ce module s'appuie sur le kit des développeurs DashLink (https://github.com/Carpette/dashlink-kit,
+Apache-2.0) : types de l'API et outils de vérification, utilisés pour les tests et non redistribués.

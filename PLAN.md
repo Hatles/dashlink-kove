@@ -141,8 +141,8 @@ guidage, reprise après coupure de contact, consommation sur 2 h.
 
 ## Points à trancher
 
-- **Licence.** open-cfmoto est sous AGPL-3.0 ; le kit sous Apache-2.0. Soit le module est publié sous AGPL,
-  soit le code et les vecteurs de test sont réécrits à partir de la seule documentation du protocole.
+- ~~Licence~~ : tranché le 2026-11-29, Apache-2.0 (© Hatles). Le support Kove d'open-cfmoto et la doc du
+  protocole sont du même auteur, et le module n'en reprend aucun code.
 - **Icônes de guidage Kove** : aucune table connue, une capture de l'application officielle est nécessaire.
 - **`NAVI` sans « Mirror ON »** : non vérifié ; conditionne l'intérêt du palier 1 sans projection.
 - **Réponses de l'équipe DashLink** aux questions de la demande d'évolution (remise des événements, images

@@ -65,4 +65,4 @@ npm run pack        → io.github.hatles.kove-<version>.dlx
 
 ## Licence
 
-À trancher (voir PLAN.md) : le protocole vient de la documentation d'open-cfmoto, sous AGPL-3.0.
+Apache-2.0, © 2026 Hatles : voir [LICENSE](LICENSE) et [NOTICE](NOTICE).
