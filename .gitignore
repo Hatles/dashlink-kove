@@ -1,0 +1,4 @@
+*.dlx
+captures/
+node_modules/
+coverage/

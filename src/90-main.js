@@ -1,0 +1,55 @@
+'use strict';
+// ---- point d'entrée : un lot d'événements → les actions à exécuter -----------------------------------
+
+function handle(e) {
+  switch (e.type) {
+    case 'start':
+      linkStart(e.bike);
+      break;
+    case 'opened':
+      if (e.channel === CH_BLE) linkOnOpened();
+      break;
+    case 'closed':
+      if (e.channel === CH_BLE) linkOnClosed(e);
+      break;
+    case 'ble':
+      if (e.channel !== CH_BLE) break;
+      if (e.op === 'services') linkOnServices(e);
+      else if (e.op === 'notify') linkOnNotifyResult(e);
+      else if (e.op === 'write') txOnWriteResult(e.status);
+      break;
+    case 'recv':
+      // Le rejeu du kit ne donne pas la caractéristique : sans elle, tout ce qui vient du lien BLE est pris.
+      if (e.channel === CH_BLE && link.state === 'ready' && (!e.characteristic || String(e.characteristic).toLowerCase() === CHR_NOTIFY)) rx.push(e.data, sessionOnJson);
+      break;
+    case 'timer':
+      if (e.id === 'tx') txOnTimer();
+      else if (e.id === 'rc') linkOnRetry();
+      else if (!sessionOnTimer(e.id)) each('onTimer', e.id);
+      break;
+    case 'ride':
+      if (link.state === 'ready') each('onRide', e);
+      break;
+    case 'network':
+      each('onNetwork', e);
+      break;
+    case 'refused':
+      log('refusé par DashLink : ' + e.reasons.join(' | '), 'warn');
+      linkOnRefused();
+      break;
+    case 'stop':
+      sessionStop();
+      break;
+  }
+}
+
+globalThis.dashlinkModule = {
+  onEvent(events) {
+    out = [];
+    for (let i = 0; i < events.length; i++) {
+      // Une erreur sur un événement ne doit pas arrêter le pilote : on la note et on continue.
+      try { handle(events[i]); } catch (err) { log('erreur sur « ' + events[i].type + ' » : ' + (err && err.message ? err.message : err), 'error'); }
+    }
+    return out;
+  },
+};

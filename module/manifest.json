@@ -1,0 +1,30 @@
+{
+  "api": 2,
+  "id": "io.github.hatles.kove",
+  "name": "Kove (ThinkerRide)",
+  "version": "0.1.0",
+  "author": "Hatles",
+  "description": "Pilote de l'écran des Kove (800X, 450 Rally) : liaison Bluetooth avec l'écran ThinkerRide.",
+  "permissions": [],
+  "screen": {
+    "main": "moto.js",
+    "bluetooth": {
+      "ble": {
+        "0000e0ff-3c17-d293-8e48-14fe2e4da212": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"],
+        "0000e0ff-3c17-d293-8e48-14fe2e4da213": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"],
+        "0000e0ff-3e17-d293-8e48-14fe2e4da212": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"],
+        "0000e0ff-4017-d293-8e48-14fe2e4da212": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]
+      }
+    },
+    "detect": {
+      "bluetoothName": ["CQKY", "KOVE", "THINKER"],
+      "qr": {
+        "prefix": ["http://g.thinkerride.com?", "https://g.thinkerride.com?", ""],
+        "fields": ["ssid", "password"],
+        "keys": { "ssid": "ssid", "password": "pwd" },
+        "ignore": ["http://g.thinkerride.com/download", "https://g.thinkerride.com/download"],
+        "bluetoothName": "ssid"
+      }
+    }
+  }
+}

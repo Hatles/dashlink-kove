@@ -1,0 +1,25 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: dashlink-kove }
+      - name: Kit DashLink à la révision de .kit-ref
+        run: |
+          git clone https://github.com/Carpette/dashlink-kit.git
+          git -C dashlink-kit checkout "$(cat dashlink-kove/.kit-ref)"
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}" }
+      - name: Tests
+        if: matrix.node < 22
+        working-directory: dashlink-kove
+        run: npm test
+      - name: Tests et seuils de couverture
+        if: matrix.node >= 22
+        working-directory: dashlink-kove
+        run: npm run coverage

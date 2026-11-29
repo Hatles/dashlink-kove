@@ -1,0 +1,19 @@
+{
+  "name": "dashlink-kove",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pilote d'écran DashLink pour les Kove (écrans ThinkerRide)",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs --check && node --test",
+    "coverage": "node tools/build.mjs --check && node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-lines=90 --test-coverage-branches=85",
+    "check": "node ../dashlink-kit/tools/dashlink.mjs check module",
+    "pack": "node tools/build.mjs --check && node ../dashlink-kit/tools/dashlink.mjs pack module",
+    "replay": "node ../dashlink-kit/tools/dashlink.mjs replay module test/fixtures/capture-ble.txt",
+    "push": "node tools/build.mjs --check && node tools/push.mjs"
+  }
+}
