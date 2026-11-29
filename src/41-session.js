@@ -1,7 +1,7 @@
 'use strict';
 // ---- session : initialisation, appairage applicatif, battement, version ----------------------------------
 
-const session = { paired: false, pairedBy: null, ticks: 0, version: null };
+const session = { paired: false, pairedBy: /** @type {"screen" | "fallback" | null} */ (null), ticks: 0, version: /** @type {ScreenVersion | null} */ (null) };
 
 /** Notifications actives : les 4 messages d'initialisation, puis le battement toutes les 5 s. */
 function sessionReady() {
@@ -17,7 +17,7 @@ function sessionReady() {
 }
 
 /** L'écran a validé l'appairage, ou n'a rien dit pendant 3 s (certains micrologiciels ne répondent pas). */
-function sessionPaired(by) {
+function sessionPaired(/** @type {"screen" | "fallback"} */ by) {
   if (session.paired) return;
   session.paired = true; session.pairedBy = by;
   if (by !== 'fallback') cancelTimer('pf');
@@ -25,7 +25,7 @@ function sessionPaired(by) {
   each('onPaired');
 }
 
-function sessionOnJson(m) {
+function sessionOnJson(/** @type {KoveJson} */ m) {
   if (CFG.debug) log('← ' + JSON.stringify(m).slice(0, 300));
   if (m.msg_id === 27 && m.act === 'send_pairresult') {
     if (m.result === 1) sessionPaired('screen');
@@ -38,7 +38,7 @@ function sessionOnJson(m) {
 }
 
 /** Rend vrai si la minuterie était à la session. */
-function sessionOnTimer(id) {
+function sessionOnTimer(/** @type {string} */ id) {
   if (id === 'hb') {
     if (link.state !== 'ready') return true;
     session.ticks++;
@@ -53,7 +53,7 @@ function sessionOnTimer(id) {
   return false;
 }
 
-function sessionDown(wasReady) {
+function sessionDown(/** @type {boolean} */ wasReady) {
   session.paired = false; session.pairedBy = null;
   if (!wasReady) return;
   cancelTimer('hb'); cancelTimer('pf');
@@ -64,7 +64,7 @@ function sessionDown(wasReady) {
 function sessionStop() {
   each('onStop');
   if (link.state !== 'ready' || !CFG.projection || !session.paired) return;
-  const write = (o) => out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: jsonBytes(o), response: false });
+  const write = (/** @type {object} */ o) => out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: jsonBytes(o), response: false });
   write(MSG.mirror(false));
   write(MSG.dvr(false));
 }

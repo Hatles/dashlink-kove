@@ -1,7 +1,7 @@
 'use strict';
 // ---- point d'entrée : un lot d'événements → les actions à exécuter -----------------------------------
 
-function handle(e) {
+function handle(/** @type {DashLinkEvent} */ e) {
   switch (e.type) {
     case 'start':
       linkStart(e.bike);
@@ -56,7 +56,7 @@ globalThis.dashlinkModule = {
     out = [];
     for (let i = 0; i < events.length; i++) {
       // Une erreur sur un événement ne doit pas arrêter le pilote : on la note et on continue.
-      try { handle(events[i]); } catch (err) { log('erreur sur « ' + events[i].type + ' » : ' + (err && err.message ? err.message : err), 'error'); }
+      try { handle(events[i]); } catch (err) { log('erreur sur « ' + events[i].type + ' » : ' + (err instanceof Error ? err.message : String(err)), 'error'); }
     }
     return out;
   },

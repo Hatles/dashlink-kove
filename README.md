@@ -24,11 +24,14 @@ test/       unit/ (codec), scenario/ (faux écran Kove), smoke/ (check, pack, re
 ```
 
 Le kit DashLink est attendu dans `../dashlink-kit` (ou `DASHLINK_KIT=<chemin>`), à la révision de `.kit-ref`.
-Aucune dépendance npm ; Node 18 ou plus (22 ou plus pour les seuils de couverture).
+Une seule dépendance de développement, `typescript`, pour vérifier les types de `src/*.js` (`npm install` une fois).
+Le module lui-même n'a aucune dépendance. Node 18 ou plus (22 ou plus pour les seuils de couverture).
+Conversion en TypeScript : voir [PLAN-TYPESCRIPT.md](PLAN-TYPESCRIPT.md).
 
 ```
 npm run build       src/ → module/moto.js
-npm test            build à jour + tous les tests
+npm run types       vérification des types (tsc --checkJs, mode strict)
+npm test            build à jour + types + tous les tests
 npm run push        envoie module/ sur le téléphone (adb)
 npm run coverage    tests + seuils (90 % des lignes, 85 % des branches)
 npm run replay      rejoue test/fixtures/capture-projection.txt avec l'outil du kit

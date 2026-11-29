@@ -4,10 +4,10 @@
 // idle → opening → discovering → subscribing → ready ; à la moindre perte : waiting, puis nouvel essai après
 // 1, 2, 4, 8 puis 16 s.
 
-const link = { state: 'idle', service: null, mtu: 23, attempt: 0 };
+const link = { state: /** @type {LinkState} */ ('idle'), service: '', mtu: 23, attempt: 0 };
 const rx = new JsonAssembler(8192);
 
-function linkStart(bike) {
+function linkStart(/** @type {StartEvent["bike"]} */ bike) {
   if (!bike || !bike.bluetooth) {
     setStatus(false, 'Choisis l\'écran Kove dans DashLink (Bluetooth de la moto)');
     return;
@@ -17,7 +17,7 @@ function linkStart(bike) {
 
 function linkOpen() {
   link.state = 'opening';
-  link.service = null;
+  link.service = '';
   link.mtu = 23;
   // « balanced » : la priorité haute raccourcit l'intervalle de connexion et coûte de la batterie pour rien ici.
   out.push({ type: 'open', channel: CH_BLE, kind: 'ble', mtu: CFG.mtu, priority: 'balanced' });
@@ -29,8 +29,8 @@ function linkOnOpened() {
 }
 
 /** Premier service connu qui porte bien les deux caractéristiques. */
-function pickService(services) {
-  const has = (s, uuid) => (s.characteristics || []).some((c) => String(c.uuid).toLowerCase() === uuid);
+function pickService(/** @type {GattService[]} */ services) {
+  const has = (/** @type {GattService} */ s, /** @type {string} */ uuid) => (s.characteristics || []).some((c) => String(c.uuid).toLowerCase() === uuid);
   for (let i = 0; i < SERVICES.length; i++) {
     for (let j = 0; j < services.length; j++) {
       const s = services[j];
@@ -40,7 +40,7 @@ function pickService(services) {
   return null;
 }
 
-function linkOnServices(e) {
+function linkOnServices(/** @type {BleEvent} */ e) {
   if (link.state !== 'opening' && link.state !== 'discovering') return;
   const service = pickService(e.services || []);
   if (!service) {
@@ -49,12 +49,12 @@ function linkOnServices(e) {
     return;
   }
   link.service = service;
-  link.mtu = e.mtu > 23 ? e.mtu : 23;
+  link.mtu = e.mtu && e.mtu > 23 ? e.mtu : 23;
   link.state = 'subscribing';
   out.push({ type: 'bleNotify', channel: CH_BLE, service: service, characteristic: CHR_NOTIFY, on: true });
 }
 
-function linkOnNotifyResult(e) {
+function linkOnNotifyResult(/** @type {BleEvent} */ e) {
   if (link.state !== 'subscribing') return;
   if (e.status !== 0) {
     log('notifications refusées par l\'écran (code ' + e.status + (e.error ? ', ' + e.error : '') + ')', 'error');
@@ -68,7 +68,7 @@ function linkOnNotifyResult(e) {
 }
 
 /** Lien perdu ou inutilisable : on range tout et on programme le prochain essai. */
-function linkFail(close) {
+function linkFail(/** @type {boolean} */ close) {
   const wasReady = link.state === 'ready';
   if (close) out.push({ type: 'close', channel: CH_BLE });
   link.state = 'waiting';
@@ -81,7 +81,7 @@ function linkFail(close) {
   if (!video.open) setStatus(false, 'Écran Kove hors de portée, nouvel essai…');
 }
 
-function linkOnClosed(e) {
+function linkOnClosed(/** @type {ClosedEvent} */ e) {
   if (link.state === 'idle' || link.state === 'waiting') return;   // déjà pris en compte (fermeture demandée)
   log('lien BLE fermé' + (e.step ? ' (' + e.step + ')' : '') + (e.error ? ' : ' + e.error : ''), 'warn');
   linkFail(false);

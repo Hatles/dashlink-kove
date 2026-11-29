@@ -7,15 +7,18 @@
 
 const CH_CTL = 'ctl', CH_VID = 'vid', CH_BEAT = 'beat';
 const PORTS = { ctl: 17818, vid: 15456, beat: 15457 };
+/** @type {ListenChannel[]} */ const LISTEN = ['ctl', 'vid', 'beat'];
+/** @returns {ch is ListenChannel} */
+function isListen(/** @type {string} */ ch) { return ch === CH_CTL || ch === CH_VID || ch === CH_BEAT; }
 const MAX_SEND = 65507;
 const MAX_FRAME_JSON = 65536;
 
 /** État de chaque écoute : closed (rien), listening (en attente de l'écran), open (écran connecté). */
-const wifi = { joined: false, lis: { ctl: 'closed', vid: 'closed', beat: 'closed' }, retry: false, kick: false };
+const wifi = { joined: false, lis: /** @type {Record<ListenChannel, ListenState>} */ ({ ctl: 'closed', vid: 'closed', beat: 'closed' }), retry: false, kick: false };
 const ctl = { buf: new Uint8Array(MAX_FRAME_JSON + 7), len: 0, activated: false, pending: false, echoes: 0, dropped: 0, bad: 0 };
 
 function wifiListen() {
-  for (const ch in PORTS) {
+  for (const ch of LISTEN) {
     if (wifi.lis[ch] !== 'closed') continue;
     wifi.lis[ch] = 'listening';
     out.push({ type: 'open', channel: ch, kind: 'tcp', server: true, localPort: PORTS[ch], acceptTimeoutMs: CFG.acceptMs });
@@ -30,7 +33,7 @@ function projectionKick() {
   txEnqueueJson(MSG.dvr(true), 'dvr');
 }
 
-function wifiOnNetwork(e) {
+function wifiOnNetwork(/** @type {NetworkEvent} */ e) {
   if (e.joined) {
     wifi.joined = true;
     if (!CFG.projection) return;
@@ -40,7 +43,7 @@ function wifiOnNetwork(e) {
   }
   // Wi-Fi perdu : DashLink a fermé les liaisons.
   wifi.joined = false;
-  for (const ch in PORTS) wifi.lis[ch] = 'closed';
+  for (const ch of LISTEN) wifi.lis[ch] = 'closed';
   if (wifi.retry) { cancelTimer('wl'); wifi.retry = false; }
   if (wifi.kick) { cancelTimer('rk'); wifi.kick = false; }
   ctlReset();
@@ -49,9 +52,9 @@ function wifiOnNetwork(e) {
 }
 
 /** Rend vrai si la liaison est une des trois écoutes. */
-function wifiOnOpened(e) {
+function wifiOnOpened(/** @type {OpenedEvent} */ e) {
   const ch = e.channel;
-  if (!(ch in PORTS)) return false;
+  if (!isListen(ch)) return false;
   wifi.lis[ch] = 'open';
   if (ch === CH_CTL) {
     ctlReset();
@@ -62,9 +65,9 @@ function wifiOnOpened(e) {
   return true;
 }
 
-function wifiOnClosed(e) {
+function wifiOnClosed(/** @type {ClosedEvent} */ e) {
   const ch = e.channel;
-  if (!(ch in PORTS)) return false;
+  if (!isListen(ch)) return false;
   const wasOpen = wifi.lis[ch] === 'open';
   if (ch === CH_CTL) ctlReset(); else if (ch === CH_VID) videoDown(); else beatDown();
   // Écran reconnecté : l'écoute reste, un « opened » suit.
@@ -78,7 +81,7 @@ function wifiOnClosed(e) {
 }
 
 /** Rend vrai si la minuterie était au Wi-Fi. */
-function wifiOnTimer(id) {
+function wifiOnTimer(/** @type {string} */ id) {
   if (id === 'wf') { beatTick(); return true; }
   if (id === 'wl') { wifi.retry = false; if (wifi.joined && CFG.projection) wifiListen(); return true; }
   if (id === 'rk') { wifi.kick = false; if (wifi.joined) projectionKick(); return true; }
@@ -87,10 +90,10 @@ function wifiOnTimer(id) {
 }
 
 /** Un refus qui parle du Wi-Fi : on attend le prochain « network » plutôt que d'insister. */
-function wifiOnRefused(reasons) {
+function wifiOnRefused(/** @type {string[]} */ reasons) {
   if (!wifi.joined || !/Wi-Fi/.test(reasons.join(' '))) return;
   wifi.joined = false;
-  for (const ch in PORTS) if (wifi.lis[ch] === 'listening') wifi.lis[ch] = 'closed';
+  for (const ch of LISTEN) if (wifi.lis[ch] === 'listening') wifi.lis[ch] = 'closed';
 }
 
 // ---- port de contrôle : analyse du flux et poignée de main ---------------------------------------------
@@ -121,7 +124,7 @@ function ctlActivate() {
   out.push({ type: 'send', channel: CH_CTL, data: all });
 }
 
-function ctlJson(start, end) {
+function ctlJson(/** @type {number} */ start, /** @type {number} */ end) {
   let m = null;
   try { m = JSON.parse(utf8Decode(ctl.buf, start, end)); } catch (e) { m = null; }
   if (m === null || typeof m !== 'object') { ctl.bad++; return; }
@@ -133,7 +136,7 @@ function ctlJson(start, end) {
  * Fin (exclue) de l'objet JSON brut qui commence en `p` ; -1 s'il est incomplet ; -2 si ce n'en est pas un
  * (octet de contrôle : un battement ou du binaire suit une accolade perdue, il ne faut pas l'attendre).
  */
-function jsonEnd(b, p, n) {
+function jsonEnd(/** @type {Uint8Array} */ b, /** @type {number} */ p, /** @type {number} */ n) {
   let depth = 0, inString = false, escaped = false;
   for (let i = p; i < n; i++) {
     const c = b[i];
@@ -153,7 +156,7 @@ function jsonEnd(b, p, n) {
  * Octets reçus sur 17818. Dans l'ordre : battement 02 01 00 00 00 00 (renvoyé tel quel, tout de suite : sans
  * cet écho les écrans 2026 n'ouvrent pas la vidéo), cadre EE FD, JSON brut, sinon on saute au marqueur suivant.
  */
-function ctlOnRecv(data) {
+function ctlOnRecv(/** @type {Uint8Array} */ data) {
   const b = ctl.buf;
   if (data.length > b.length - ctl.len) {
     ctl.len = 0; ctl.dropped++;

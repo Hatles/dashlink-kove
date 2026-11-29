@@ -53,7 +53,7 @@ function videoDown() {
 }
 
 /** Chemin chaud : une image encodée par DashLink. Rien d'autre que des `send`. */
-function videoOnFrame(e) {
+function videoOnFrame(/** @type {FrameEvent} */ e) {
   if (!video.open || e.format !== 'h264') return;
   if (video.needKey) {
     // Après une (re)connexion le décodeur de l'écran ne peut partir que d'une image clé.

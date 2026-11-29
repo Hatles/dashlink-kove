@@ -2,7 +2,7 @@
 // ---- octets : UTF-8 sans TextEncoder (absent du bac à sable), hexadécimal, comparaison ----------------
 
 /** Chaîne JavaScript → UTF-8. Un demi-codet isolé devient U+FFFD, comme TextEncoder. */
-function utf8Encode(s) {
+function utf8Encode(/** @type {string} */ s) {
   let n = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
@@ -31,12 +31,18 @@ function utf8Encode(s) {
   return b;
 }
 
-/** UTF-8 → chaîne, de `start` à `end`. Toute séquence invalide ou tronquée donne U+FFFD, sans jamais lever. */
+/**
+ * UTF-8 → chaîne, de `start` à `end`. Toute séquence invalide ou tronquée donne U+FFFD, sans jamais lever.
+ * @param {Uint8Array} b
+ * @param {number} [start]
+ * @param {number} [end]
+ */
 function utf8Decode(b, start, end) {
   let i = start === undefined ? 0 : start;
   const stop = end === undefined ? b.length : end;
-  let s = '', run = [];
-  const cont = (j) => j < stop && (b[j] & 0xc0) === 0x80;
+  let s = '';
+  /** @type {number[]} */ let run = [];
+  const cont = (/** @type {number} */ j) => j < stop && (b[j] & 0xc0) === 0x80;
   while (i < stop) {
     const c = b[i];
     let cp = 0xfffd, len = 1;
@@ -58,14 +64,14 @@ function utf8Decode(b, start, end) {
 }
 
 const HEX = '0123456789abcdef';
-function hexOf(b) {
+function hexOf(/** @type {ArrayLike<number>} */ b) {
   let s = '';
   for (let i = 0; i < b.length; i++) s += HEX[b[i] >> 4] + HEX[b[i] & 15];
   return s;
 }
 
 /** Vrai si `b` contient `pattern` à partir de `at`. */
-function bytesAt(b, at, pattern) {
+function bytesAt(/** @type {ArrayLike<number>} */ b, /** @type {number} */ at, /** @type {ArrayLike<number>} */ pattern) {
   if (at < 0 || at + pattern.length > b.length) return false;
   for (let i = 0; i < pattern.length; i++) if (b[at + i] !== pattern[i]) return false;
   return true;

@@ -29,25 +29,38 @@ const CFG = {
 };
 
 /** Actions du lot en cours ; rendues par onEvent. */
-let out = [];
+/** @type {DashLinkAction[]} */ let out = [];
 
 /** Fonctionnalités (F4 à F12) : objets { onReady, onPaired, onJson, onTick, onRide, onTimer, onClosed, onStop }. */
-const FEATURES = [];
+/** @type {Feature[]} */ const FEATURES = [];
+/**
+ * @param {keyof Feature} hook
+ * @param {any} [a]
+ */
 function each(hook, a) {
   for (let i = 0; i < FEATURES.length; i++) {
     const f = FEATURES[i][hook];
-    if (f) f(a);
+    if (f) /** @type {(a?: any) => void} */ (f)(a);
   }
 }
 
+/**
+ * @param {string} text
+ * @param {"info" | "warn" | "error"} [level]
+ */
 function log(text, level) { out.push(level ? { type: 'log', text: text, level: level } : { type: 'log', text: text }); }
-function dbg(text) { if (CFG.debug) log(text); }
+function dbg(/** @type {string} */ text) { if (CFG.debug) log(text); }
+/**
+ * @param {string} id
+ * @param {number} ms
+ * @param {boolean} [repeat]
+ */
 function timer(id, ms, repeat) { out.push(repeat ? { type: 'timer', id: id, ms: ms, repeat: true } : { type: 'timer', id: id, ms: ms }); }
-function cancelTimer(id) { out.push({ type: 'timer', id: id, cancel: true }); }
+function cancelTimer(/** @type {string} */ id) { out.push({ type: 'timer', id: id, cancel: true }); }
 
 let lastStatus = '';
 /** État montré au motard ; ne renvoie rien si rien n'a changé. */
-function setStatus(connected, text) {
+function setStatus(/** @type {boolean} */ connected, /** @type {string} */ text) {
   const key = (connected ? '1' : '0') + text;
   if (key === lastStatus) return;
   lastStatus = key;

@@ -8,7 +8,7 @@
 // ---- octets : UTF-8 sans TextEncoder (absent du bac à sable), hexadécimal, comparaison ----------------
 
 /** Chaîne JavaScript → UTF-8. Un demi-codet isolé devient U+FFFD, comme TextEncoder. */
-function utf8Encode(s) {
+function utf8Encode(/** @type {string} */ s) {
   let n = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
@@ -37,12 +37,18 @@ function utf8Encode(s) {
   return b;
 }
 
-/** UTF-8 → chaîne, de `start` à `end`. Toute séquence invalide ou tronquée donne U+FFFD, sans jamais lever. */
+/**
+ * UTF-8 → chaîne, de `start` à `end`. Toute séquence invalide ou tronquée donne U+FFFD, sans jamais lever.
+ * @param {Uint8Array} b
+ * @param {number} [start]
+ * @param {number} [end]
+ */
 function utf8Decode(b, start, end) {
   let i = start === undefined ? 0 : start;
   const stop = end === undefined ? b.length : end;
-  let s = '', run = [];
-  const cont = (j) => j < stop && (b[j] & 0xc0) === 0x80;
+  let s = '';
+  /** @type {number[]} */ let run = [];
+  const cont = (/** @type {number} */ j) => j < stop && (b[j] & 0xc0) === 0x80;
   while (i < stop) {
     const c = b[i];
     let cp = 0xfffd, len = 1;
@@ -64,14 +70,14 @@ function utf8Decode(b, start, end) {
 }
 
 const HEX = '0123456789abcdef';
-function hexOf(b) {
+function hexOf(/** @type {ArrayLike<number>} */ b) {
   let s = '';
   for (let i = 0; i < b.length; i++) s += HEX[b[i] >> 4] + HEX[b[i] & 15];
   return s;
 }
 
 /** Vrai si `b` contient `pattern` à partir de `at`. */
-function bytesAt(b, at, pattern) {
+function bytesAt(/** @type {ArrayLike<number>} */ b, /** @type {number} */ at, /** @type {ArrayLike<number>} */ pattern) {
   if (at < 0 || at + pattern.length > b.length) return false;
   for (let i = 0; i < pattern.length; i++) if (b[at + i] !== pattern[i]) return false;
   return true;
@@ -108,25 +114,38 @@ const CFG = {
 };
 
 /** Actions du lot en cours ; rendues par onEvent. */
-let out = [];
+/** @type {DashLinkAction[]} */ let out = [];
 
 /** Fonctionnalités (F4 à F12) : objets { onReady, onPaired, onJson, onTick, onRide, onTimer, onClosed, onStop }. */
-const FEATURES = [];
+/** @type {Feature[]} */ const FEATURES = [];
+/**
+ * @param {keyof Feature} hook
+ * @param {any} [a]
+ */
 function each(hook, a) {
   for (let i = 0; i < FEATURES.length; i++) {
     const f = FEATURES[i][hook];
-    if (f) f(a);
+    if (f) /** @type {(a?: any) => void} */ (f)(a);
   }
 }
 
+/**
+ * @param {string} text
+ * @param {"info" | "warn" | "error"} [level]
+ */
 function log(text, level) { out.push(level ? { type: 'log', text: text, level: level } : { type: 'log', text: text }); }
-function dbg(text) { if (CFG.debug) log(text); }
+function dbg(/** @type {string} */ text) { if (CFG.debug) log(text); }
+/**
+ * @param {string} id
+ * @param {number} ms
+ * @param {boolean} [repeat]
+ */
 function timer(id, ms, repeat) { out.push(repeat ? { type: 'timer', id: id, ms: ms, repeat: true } : { type: 'timer', id: id, ms: ms }); }
-function cancelTimer(id) { out.push({ type: 'timer', id: id, cancel: true }); }
+function cancelTimer(/** @type {string} */ id) { out.push({ type: 'timer', id: id, cancel: true }); }
 
 let lastStatus = '';
 /** État montré au motard ; ne renvoie rien si rien n'a changé. */
-function setStatus(connected, text) {
+function setStatus(/** @type {boolean} */ connected, /** @type {string} */ text) {
   const key = (connected ? '1' : '0') + text;
   if (key === lastStatus) return;
   lastStatus = key;
@@ -148,38 +167,38 @@ const CHR_WRITE = '0000ffe1-0000-1000-8000-00805f9b34fb';
 const CHR_NOTIFY = '0000ffe2-0000-1000-8000-00805f9b34fb';
 
 /** Message JSON → octets UTF-8, sans cadre ni retour à la ligne (format BLE). L'ordre des clés est celui écrit. */
-function jsonBytes(o) { return utf8Encode(JSON.stringify(o)); }
+function jsonBytes(/** @type {object} */ o) { return utf8Encode(JSON.stringify(o)); }
 
 const MSG = {
   pairInfo: () => ({ msg_id: 27, func: 'PAIR', act: 'get_pairinfo' }),
   version: () => ({ msg_id: 13 }),
-  language: (n) => ({ msg_id: 25, msg_type: 18, msg_source: 2, language: n }),
-  clock: (time, tag) => ({ msg_id: 11, time: time, tag: tag }),
+  language: (/** @type {number} */ n) => ({ msg_id: 25, msg_type: 18, msg_source: 2, language: n }),
+  clock: (/** @type {string} */ time, /** @type {number} */ tag) => ({ msg_id: 11, time: time, tag: tag }),
   heartbeat: () => ({ msg_id: 25, msg_type: 24, msg_source: 2, status: 1 }),
-  mirror: (on) => ({ msg_id: 25, msg_type: 23, msg_source: 2, status: on ? 1 : 0 }),
-  dvr: (on) => ({ msg_id: 25, msg_type: 21, msg_source: 2, status: on ? 1 : 0 }),
+  mirror: (/** @type {boolean} */ on) => ({ msg_id: 25, msg_type: 23, msg_source: 2, status: on ? 1 : 0 }),
+  dvr: (/** @type {boolean} */ on) => ({ msg_id: 25, msg_type: 21, msg_source: 2, status: on ? 1 : 0 }),
   tucGet: () => ({ msg_id: 27, func: 'TUC', act: 'GET' }),
   carInfo: () => ({ msg_id: 27, func: 'CAR_INFO', act: 'get_car_info' }),
-  telemetry: (item) => ({ msg_id: 10, item: item }),
-  insideNavi: (query) => ({ msg_id: 27, func: 'INSIDENAVI', query: query }),
+  telemetry: (/** @type {number} */ item) => ({ msg_id: 10, item: item }),
+  insideNavi: (/** @type {number} */ query) => ({ msg_id: 27, func: 'INSIDENAVI', query: query }),
 };
 
-const two = (n) => (n < 10 ? '0' : '') + n;
+const two = (/** @type {number} */ n) => (n < 10 ? '0' : '') + n;
 /** Heure locale du téléphone au format attendu par l'écran : yyyy-MM-dd HH:mm:ss. */
-function formatTime(d) {
+function formatTime(/** @type {Date} */ d) {
   return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds());
 }
 
 /** Chaîne « UC=…_DA=…_FL=…_SV=…_TUC=…_CV=… » du rapport de version (msg_id 10, item 6). */
-function parseVersion(s) {
-  const pick = (k) => { const m = new RegExp('(?:^|_)' + k + '=([^_]*)').exec(s); return m ? m[1] : null; };
+function parseVersion(/** @type {string} */ s) {
+  const pick = (/** @type {string} */ k) => { const m = new RegExp('(?:^|_)' + k + '=([^_]*)').exec(s); return m ? m[1] : null; };
   return { uc: pick('UC'), da: pick('DA'), fl: pick('FL'), sv: pick('SV'), tuc: pick('TUC') };
 }
 
 // ---- Wi-Fi (palier 2) : cadres du port de contrôle 17818 et en-tête du port vidéo 15456 -------------------
 
 /** Cadre JSON du port de contrôle : EE FD, longueur sur 4 octets gros-boutistes, JSON, FF. */
-function framedJson(o) {
+function framedJson(/** @type {object} */ o) {
   const p = jsonBytes(o), n = p.length, b = new Uint8Array(n + 7);
   b[0] = 0xee; b[1] = 0xfd; b[2] = n >>> 24; b[3] = (n >>> 16) & 255; b[4] = (n >>> 8) & 255; b[5] = n & 255;
   b.set(p, 6); b[n + 6] = 0xff;
@@ -187,10 +206,10 @@ function framedJson(o) {
 }
 
 /** Paquet binaire « WifiMessageHead » : type, commande, longueur sur 4 octets gros-boutistes, charge. */
-function binaryPacket(type, cmd, payload) {
+function binaryPacket(/** @type {number} */ type, /** @type {number} */ cmd, /** @type {Uint8Array | null} */ payload) {
   const n = payload ? payload.length : 0, b = new Uint8Array(6 + n);
   b[0] = type; b[1] = cmd; b[2] = n >>> 24; b[3] = (n >>> 16) & 255; b[4] = (n >>> 8) & 255; b[5] = n & 255;
-  if (n) b.set(payload, 6);
+  if (payload) b.set(payload, 6);
   return b;
 }
 
@@ -205,7 +224,7 @@ function activationPackets() {
 }
 
 /** En-tête de 69 octets du port vidéo : « android », des zéros jusqu'à 65, puis largeur et hauteur sur 2 octets. */
-function videoHeader(width, height) {
+function videoHeader(/** @type {number} */ width, /** @type {number} */ height) {
   const b = new Uint8Array(69);
   b.set(utf8Encode('android'), 0);
   b[65] = (width >> 8) & 255; b[66] = width & 255; b[67] = (height >> 8) & 255; b[68] = height & 255;
@@ -219,48 +238,50 @@ function videoHeader(width, height) {
 // il arrive en morceaux de 20 octets, parfois deux messages collés. On suit les accolades octet par octet (en
 // UTF-8 les octets { } " \ ne sont jamais des morceaux d'un autre caractère), sans jamais relire le tampon.
 
-function JsonAssembler(max) {
-  this.buf = new Uint8Array(max);
-  this.len = 0;
-  this.depth = 0;
-  this.inString = false;
-  this.escaped = false;
-  this.overflow = false;
-  /** Compteurs de diagnostic : objets rendus, objets illisibles ou trop longs. */
-  this.ok = 0;
-  this.bad = 0;
-}
+class JsonAssembler {
+  constructor(/** @type {number} */ max) {
+    this.buf = new Uint8Array(max);
+    this.len = 0;
+    this.depth = 0;
+    this.inString = false;
+    this.escaped = false;
+    this.overflow = false;
+    /** Compteurs de diagnostic : objets rendus, objets illisibles ou trop longs. */
+    this.ok = 0;
+    this.bad = 0;
+  }
 
-JsonAssembler.prototype.reset = function () {
-  this.len = 0; this.depth = 0; this.inString = false; this.escaped = false; this.overflow = false;
-};
+  reset() {
+    this.len = 0; this.depth = 0; this.inString = false; this.escaped = false; this.overflow = false;
+  }
 
-/** Ajoute des octets ; appelle `emit(objet)` pour chaque message complet. Ne lève jamais. */
-JsonAssembler.prototype.push = function (data, emit) {
-  for (let i = 0; i < data.length; i++) {
-    const c = data[i];
-    if (this.depth === 0) {
-      if (c !== 0x7b) continue;            // bruit entre deux messages
-      this.len = 0; this.overflow = false;
-    }
-    if (this.len < this.buf.length) this.buf[this.len++] = c;
-    else this.overflow = true;
-    if (this.inString) {
-      if (this.escaped) this.escaped = false;
-      else if (c === 0x5c) this.escaped = true;
-      else if (c === 0x22) this.inString = false;
-      continue;
-    }
-    if (c === 0x22) this.inString = true;
-    else if (c === 0x7b) this.depth++;
-    else if (c === 0x7d && --this.depth === 0) {
-      let o = null;
-      if (!this.overflow) { try { o = JSON.parse(utf8Decode(this.buf, 0, this.len)); } catch (e) { o = null; } }
-      this.len = 0;
-      if (o !== null && typeof o === 'object') { this.ok++; emit(o); } else this.bad++;
+  /** Ajoute des octets ; appelle `emit(objet)` pour chaque message complet. Ne lève jamais. */
+  push(/** @type {Uint8Array} */ data, /** @type {(m: KoveJson) => void} */ emit) {
+    for (let i = 0; i < data.length; i++) {
+      const c = data[i];
+      if (this.depth === 0) {
+        if (c !== 0x7b) continue;            // bruit entre deux messages
+        this.len = 0; this.overflow = false;
+      }
+      if (this.len < this.buf.length) this.buf[this.len++] = c;
+      else this.overflow = true;
+      if (this.inString) {
+        if (this.escaped) this.escaped = false;
+        else if (c === 0x5c) this.escaped = true;
+        else if (c === 0x22) this.inString = false;
+        continue;
+      }
+      if (c === 0x22) this.inString = true;
+      else if (c === 0x7b) this.depth++;
+      else if (c === 0x7d && --this.depth === 0) {
+        let o = null;
+        if (!this.overflow) { try { o = JSON.parse(utf8Decode(this.buf, 0, this.len)); } catch (e) { o = null; } }
+        this.len = 0;
+        if (o !== null && typeof o === 'object') { this.ok++; emit(o); } else this.bad++;
+      }
     }
   }
-};
+}
 
 // ======== src/30-txq.js ========
 // ---- file d'écriture BLE : une écriture à la fois, 150 ms d'écart, réessais bornés ------------------------
@@ -270,7 +291,7 @@ JsonAssembler.prototype.push = function (data, emit) {
 
 /** Horloge du téléphone, en millisecondes (remplacée par les tests). */
 const clock = { now: () => Date.now() };
-const txq = { items: [], waiting: false, inflight: null, dropped: 0, lastWrite: -1e12 };
+const txq = { items: /** @type {TxItem[]} */ ([]), waiting: false, inflight: /** @type {TxItem | null} */ (null), dropped: 0, lastWrite: -1e12 };
 
 function txReset() {
   if (txq.waiting) cancelTimer('tx');
@@ -280,6 +301,8 @@ function txReset() {
 /**
  * Met un message en file. `key` : un message encore en attente avec la même clé est remplacé (inutile d'envoyer
  * deux battements ou deux heures d'affilée après une file bouchée).
+ * @param {Uint8Array} bytes
+ * @param {string} [key]
  */
 function txEnqueue(bytes, key) {
   const room = Math.min(512, Math.max(20, link.mtu - 3));
@@ -293,6 +316,10 @@ function txEnqueue(bytes, key) {
   txPump();
 }
 
+/**
+ * @param {object} o
+ * @param {string} [key]
+ */
 function txEnqueueJson(o, key) { txEnqueue(jsonBytes(o), key); }
 
 function txPump() {
@@ -300,7 +327,7 @@ function txPump() {
   const now = clock.now(), since = now - txq.lastWrite;
   // Trop tôt après la dernière écriture : on attend le reste de l'écart (horloge reculée : l'écart entier).
   if (since < CFG.txGapMs) { txq.waiting = true; timer('tx', since < 0 ? CFG.txGapMs : Math.max(10, CFG.txGapMs - since)); return; }
-  const item = txq.items.shift();
+  const item = /** @type {TxItem} */ (txq.items.shift());
   txq.inflight = item;
   txq.lastWrite = now;
   out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: item.data, response: false });
@@ -315,7 +342,7 @@ function txOnTimer() {
 }
 
 /** Résultat d'une écriture (événement « ble », op « write »). */
-function txOnWriteResult(status) {
+function txOnWriteResult(/** @type {number | undefined} */ status) {
   const item = txq.inflight;
   txq.inflight = null;
   if (status === 0 || !item) return;
@@ -331,10 +358,10 @@ function txOnWriteResult(status) {
 // idle → opening → discovering → subscribing → ready ; à la moindre perte : waiting, puis nouvel essai après
 // 1, 2, 4, 8 puis 16 s.
 
-const link = { state: 'idle', service: null, mtu: 23, attempt: 0 };
+const link = { state: /** @type {LinkState} */ ('idle'), service: '', mtu: 23, attempt: 0 };
 const rx = new JsonAssembler(8192);
 
-function linkStart(bike) {
+function linkStart(/** @type {StartEvent["bike"]} */ bike) {
   if (!bike || !bike.bluetooth) {
     setStatus(false, 'Choisis l\'écran Kove dans DashLink (Bluetooth de la moto)');
     return;
@@ -344,7 +371,7 @@ function linkStart(bike) {
 
 function linkOpen() {
   link.state = 'opening';
-  link.service = null;
+  link.service = '';
   link.mtu = 23;
   // « balanced » : la priorité haute raccourcit l'intervalle de connexion et coûte de la batterie pour rien ici.
   out.push({ type: 'open', channel: CH_BLE, kind: 'ble', mtu: CFG.mtu, priority: 'balanced' });
@@ -356,8 +383,8 @@ function linkOnOpened() {
 }
 
 /** Premier service connu qui porte bien les deux caractéristiques. */
-function pickService(services) {
-  const has = (s, uuid) => (s.characteristics || []).some((c) => String(c.uuid).toLowerCase() === uuid);
+function pickService(/** @type {GattService[]} */ services) {
+  const has = (/** @type {GattService} */ s, /** @type {string} */ uuid) => (s.characteristics || []).some((c) => String(c.uuid).toLowerCase() === uuid);
   for (let i = 0; i < SERVICES.length; i++) {
     for (let j = 0; j < services.length; j++) {
       const s = services[j];
@@ -367,7 +394,7 @@ function pickService(services) {
   return null;
 }
 
-function linkOnServices(e) {
+function linkOnServices(/** @type {BleEvent} */ e) {
   if (link.state !== 'opening' && link.state !== 'discovering') return;
   const service = pickService(e.services || []);
   if (!service) {
@@ -376,12 +403,12 @@ function linkOnServices(e) {
     return;
   }
   link.service = service;
-  link.mtu = e.mtu > 23 ? e.mtu : 23;
+  link.mtu = e.mtu && e.mtu > 23 ? e.mtu : 23;
   link.state = 'subscribing';
   out.push({ type: 'bleNotify', channel: CH_BLE, service: service, characteristic: CHR_NOTIFY, on: true });
 }
 
-function linkOnNotifyResult(e) {
+function linkOnNotifyResult(/** @type {BleEvent} */ e) {
   if (link.state !== 'subscribing') return;
   if (e.status !== 0) {
     log('notifications refusées par l\'écran (code ' + e.status + (e.error ? ', ' + e.error : '') + ')', 'error');
@@ -395,7 +422,7 @@ function linkOnNotifyResult(e) {
 }
 
 /** Lien perdu ou inutilisable : on range tout et on programme le prochain essai. */
-function linkFail(close) {
+function linkFail(/** @type {boolean} */ close) {
   const wasReady = link.state === 'ready';
   if (close) out.push({ type: 'close', channel: CH_BLE });
   link.state = 'waiting';
@@ -408,7 +435,7 @@ function linkFail(close) {
   if (!video.open) setStatus(false, 'Écran Kove hors de portée, nouvel essai…');
 }
 
-function linkOnClosed(e) {
+function linkOnClosed(/** @type {ClosedEvent} */ e) {
   if (link.state === 'idle' || link.state === 'waiting') return;   // déjà pris en compte (fermeture demandée)
   log('lien BLE fermé' + (e.step ? ' (' + e.step + ')' : '') + (e.error ? ' : ' + e.error : ''), 'warn');
   linkFail(false);
@@ -426,7 +453,7 @@ function linkOnRefused() {
 // ======== src/41-session.js ========
 // ---- session : initialisation, appairage applicatif, battement, version ----------------------------------
 
-const session = { paired: false, pairedBy: null, ticks: 0, version: null };
+const session = { paired: false, pairedBy: /** @type {"screen" | "fallback" | null} */ (null), ticks: 0, version: /** @type {ScreenVersion | null} */ (null) };
 
 /** Notifications actives : les 4 messages d'initialisation, puis le battement toutes les 5 s. */
 function sessionReady() {
@@ -442,7 +469,7 @@ function sessionReady() {
 }
 
 /** L'écran a validé l'appairage, ou n'a rien dit pendant 3 s (certains micrologiciels ne répondent pas). */
-function sessionPaired(by) {
+function sessionPaired(/** @type {"screen" | "fallback"} */ by) {
   if (session.paired) return;
   session.paired = true; session.pairedBy = by;
   if (by !== 'fallback') cancelTimer('pf');
@@ -450,7 +477,7 @@ function sessionPaired(by) {
   each('onPaired');
 }
 
-function sessionOnJson(m) {
+function sessionOnJson(/** @type {KoveJson} */ m) {
   if (CFG.debug) log('← ' + JSON.stringify(m).slice(0, 300));
   if (m.msg_id === 27 && m.act === 'send_pairresult') {
     if (m.result === 1) sessionPaired('screen');
@@ -463,7 +490,7 @@ function sessionOnJson(m) {
 }
 
 /** Rend vrai si la minuterie était à la session. */
-function sessionOnTimer(id) {
+function sessionOnTimer(/** @type {string} */ id) {
   if (id === 'hb') {
     if (link.state !== 'ready') return true;
     session.ticks++;
@@ -478,7 +505,7 @@ function sessionOnTimer(id) {
   return false;
 }
 
-function sessionDown(wasReady) {
+function sessionDown(/** @type {boolean} */ wasReady) {
   session.paired = false; session.pairedBy = null;
   if (!wasReady) return;
   cancelTimer('hb'); cancelTimer('pf');
@@ -489,7 +516,7 @@ function sessionDown(wasReady) {
 function sessionStop() {
   each('onStop');
   if (link.state !== 'ready' || !CFG.projection || !session.paired) return;
-  const write = (o) => out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: jsonBytes(o), response: false });
+  const write = (/** @type {object} */ o) => out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: jsonBytes(o), response: false });
   write(MSG.mirror(false));
   write(MSG.dvr(false));
 }
@@ -503,15 +530,18 @@ function sessionStop() {
 
 const CH_CTL = 'ctl', CH_VID = 'vid', CH_BEAT = 'beat';
 const PORTS = { ctl: 17818, vid: 15456, beat: 15457 };
+/** @type {ListenChannel[]} */ const LISTEN = ['ctl', 'vid', 'beat'];
+/** @returns {ch is ListenChannel} */
+function isListen(/** @type {string} */ ch) { return ch === CH_CTL || ch === CH_VID || ch === CH_BEAT; }
 const MAX_SEND = 65507;
 const MAX_FRAME_JSON = 65536;
 
 /** État de chaque écoute : closed (rien), listening (en attente de l'écran), open (écran connecté). */
-const wifi = { joined: false, lis: { ctl: 'closed', vid: 'closed', beat: 'closed' }, retry: false, kick: false };
+const wifi = { joined: false, lis: /** @type {Record<ListenChannel, ListenState>} */ ({ ctl: 'closed', vid: 'closed', beat: 'closed' }), retry: false, kick: false };
 const ctl = { buf: new Uint8Array(MAX_FRAME_JSON + 7), len: 0, activated: false, pending: false, echoes: 0, dropped: 0, bad: 0 };
 
 function wifiListen() {
-  for (const ch in PORTS) {
+  for (const ch of LISTEN) {
     if (wifi.lis[ch] !== 'closed') continue;
     wifi.lis[ch] = 'listening';
     out.push({ type: 'open', channel: ch, kind: 'tcp', server: true, localPort: PORTS[ch], acceptTimeoutMs: CFG.acceptMs });
@@ -526,7 +556,7 @@ function projectionKick() {
   txEnqueueJson(MSG.dvr(true), 'dvr');
 }
 
-function wifiOnNetwork(e) {
+function wifiOnNetwork(/** @type {NetworkEvent} */ e) {
   if (e.joined) {
     wifi.joined = true;
     if (!CFG.projection) return;
@@ -536,7 +566,7 @@ function wifiOnNetwork(e) {
   }
   // Wi-Fi perdu : DashLink a fermé les liaisons.
   wifi.joined = false;
-  for (const ch in PORTS) wifi.lis[ch] = 'closed';
+  for (const ch of LISTEN) wifi.lis[ch] = 'closed';
   if (wifi.retry) { cancelTimer('wl'); wifi.retry = false; }
   if (wifi.kick) { cancelTimer('rk'); wifi.kick = false; }
   ctlReset();
@@ -545,9 +575,9 @@ function wifiOnNetwork(e) {
 }
 
 /** Rend vrai si la liaison est une des trois écoutes. */
-function wifiOnOpened(e) {
+function wifiOnOpened(/** @type {OpenedEvent} */ e) {
   const ch = e.channel;
-  if (!(ch in PORTS)) return false;
+  if (!isListen(ch)) return false;
   wifi.lis[ch] = 'open';
   if (ch === CH_CTL) {
     ctlReset();
@@ -558,9 +588,9 @@ function wifiOnOpened(e) {
   return true;
 }
 
-function wifiOnClosed(e) {
+function wifiOnClosed(/** @type {ClosedEvent} */ e) {
   const ch = e.channel;
-  if (!(ch in PORTS)) return false;
+  if (!isListen(ch)) return false;
   const wasOpen = wifi.lis[ch] === 'open';
   if (ch === CH_CTL) ctlReset(); else if (ch === CH_VID) videoDown(); else beatDown();
   // Écran reconnecté : l'écoute reste, un « opened » suit.
@@ -574,7 +604,7 @@ function wifiOnClosed(e) {
 }
 
 /** Rend vrai si la minuterie était au Wi-Fi. */
-function wifiOnTimer(id) {
+function wifiOnTimer(/** @type {string} */ id) {
   if (id === 'wf') { beatTick(); return true; }
   if (id === 'wl') { wifi.retry = false; if (wifi.joined && CFG.projection) wifiListen(); return true; }
   if (id === 'rk') { wifi.kick = false; if (wifi.joined) projectionKick(); return true; }
@@ -583,10 +613,10 @@ function wifiOnTimer(id) {
 }
 
 /** Un refus qui parle du Wi-Fi : on attend le prochain « network » plutôt que d'insister. */
-function wifiOnRefused(reasons) {
+function wifiOnRefused(/** @type {string[]} */ reasons) {
   if (!wifi.joined || !/Wi-Fi/.test(reasons.join(' '))) return;
   wifi.joined = false;
-  for (const ch in PORTS) if (wifi.lis[ch] === 'listening') wifi.lis[ch] = 'closed';
+  for (const ch of LISTEN) if (wifi.lis[ch] === 'listening') wifi.lis[ch] = 'closed';
 }
 
 // ---- port de contrôle : analyse du flux et poignée de main ---------------------------------------------
@@ -617,7 +647,7 @@ function ctlActivate() {
   out.push({ type: 'send', channel: CH_CTL, data: all });
 }
 
-function ctlJson(start, end) {
+function ctlJson(/** @type {number} */ start, /** @type {number} */ end) {
   let m = null;
   try { m = JSON.parse(utf8Decode(ctl.buf, start, end)); } catch (e) { m = null; }
   if (m === null || typeof m !== 'object') { ctl.bad++; return; }
@@ -629,7 +659,7 @@ function ctlJson(start, end) {
  * Fin (exclue) de l'objet JSON brut qui commence en `p` ; -1 s'il est incomplet ; -2 si ce n'en est pas un
  * (octet de contrôle : un battement ou du binaire suit une accolade perdue, il ne faut pas l'attendre).
  */
-function jsonEnd(b, p, n) {
+function jsonEnd(/** @type {Uint8Array} */ b, /** @type {number} */ p, /** @type {number} */ n) {
   let depth = 0, inString = false, escaped = false;
   for (let i = p; i < n; i++) {
     const c = b[i];
@@ -649,7 +679,7 @@ function jsonEnd(b, p, n) {
  * Octets reçus sur 17818. Dans l'ordre : battement 02 01 00 00 00 00 (renvoyé tel quel, tout de suite : sans
  * cet écho les écrans 2026 n'ouvrent pas la vidéo), cadre EE FD, JSON brut, sinon on saute au marqueur suivant.
  */
-function ctlOnRecv(data) {
+function ctlOnRecv(/** @type {Uint8Array} */ data) {
   const b = ctl.buf;
   if (data.length > b.length - ctl.len) {
     ctl.len = 0; ctl.dropped++;
@@ -746,7 +776,7 @@ function videoDown() {
 }
 
 /** Chemin chaud : une image encodée par DashLink. Rien d'autre que des `send`. */
-function videoOnFrame(e) {
+function videoOnFrame(/** @type {FrameEvent} */ e) {
   if (!video.open || e.format !== 'h264') return;
   if (video.needKey) {
     // Après une (re)connexion le décodeur de l'écran ne peut partir que d'une image clé.
@@ -770,7 +800,7 @@ function videoOnFrame(e) {
 // ======== src/90-main.js ========
 // ---- point d'entrée : un lot d'événements → les actions à exécuter -----------------------------------
 
-function handle(e) {
+function handle(/** @type {DashLinkEvent} */ e) {
   switch (e.type) {
     case 'start':
       linkStart(e.bike);
@@ -825,7 +855,7 @@ globalThis.dashlinkModule = {
     out = [];
     for (let i = 0; i < events.length; i++) {
       // Une erreur sur un événement ne doit pas arrêter le pilote : on la note et on continue.
-      try { handle(events[i]); } catch (err) { log('erreur sur « ' + events[i].type + ' » : ' + (err && err.message ? err.message : err), 'error'); }
+      try { handle(events[i]); } catch (err) { log('erreur sur « ' + events[i].type + ' » : ' + (err instanceof Error ? err.message : String(err)), 'error'); }
     }
     return out;
   },

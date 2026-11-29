@@ -6,7 +6,7 @@
 
 /** Horloge du téléphone, en millisecondes (remplacée par les tests). */
 const clock = { now: () => Date.now() };
-const txq = { items: [], waiting: false, inflight: null, dropped: 0, lastWrite: -1e12 };
+const txq = { items: /** @type {TxItem[]} */ ([]), waiting: false, inflight: /** @type {TxItem | null} */ (null), dropped: 0, lastWrite: -1e12 };
 
 function txReset() {
   if (txq.waiting) cancelTimer('tx');
@@ -16,6 +16,8 @@ function txReset() {
 /**
  * Met un message en file. `key` : un message encore en attente avec la même clé est remplacé (inutile d'envoyer
  * deux battements ou deux heures d'affilée après une file bouchée).
+ * @param {Uint8Array} bytes
+ * @param {string} [key]
  */
 function txEnqueue(bytes, key) {
   const room = Math.min(512, Math.max(20, link.mtu - 3));
@@ -29,6 +31,10 @@ function txEnqueue(bytes, key) {
   txPump();
 }
 
+/**
+ * @param {object} o
+ * @param {string} [key]
+ */
 function txEnqueueJson(o, key) { txEnqueue(jsonBytes(o), key); }
 
 function txPump() {
@@ -36,7 +42,7 @@ function txPump() {
   const now = clock.now(), since = now - txq.lastWrite;
   // Trop tôt après la dernière écriture : on attend le reste de l'écart (horloge reculée : l'écart entier).
   if (since < CFG.txGapMs) { txq.waiting = true; timer('tx', since < 0 ? CFG.txGapMs : Math.max(10, CFG.txGapMs - since)); return; }
-  const item = txq.items.shift();
+  const item = /** @type {TxItem} */ (txq.items.shift());
   txq.inflight = item;
   txq.lastWrite = now;
   out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: item.data, response: false });
@@ -51,7 +57,7 @@ function txOnTimer() {
 }
 
 /** Résultat d'une écriture (événement « ble », op « write »). */
-function txOnWriteResult(status) {
+function txOnWriteResult(/** @type {number | undefined} */ status) {
   const item = txq.inflight;
   txq.inflight = null;
   if (status === 0 || !item) return;
