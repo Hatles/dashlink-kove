@@ -8,8 +8,10 @@ const CFG = {
   /** Dalle : 600 × 1024 (800X), 1024 × 600 (450 Rally). */
   width: 600,
   height: 1024,
-  /** Images par seconde demandées à DashLink. 30 est le seul rythme vérifié sur une moto ; moins économise la batterie. */
-  fps: 30,
+  /** Images par seconde demandées à DashLink, qui n'en dessine que 4 nouvelles par seconde et répète la dernière.
+   *  10 : validé sur une 800X (2026-11-29) ; 30 est la valeur de l'appli de référence, trois fois plus d'images
+   *  à encoder et à envoyer pour le même affichage. */
+  fps: 10,
   /** Bandeaux que l'écran dessine par-dessus l'image (800X : vitesse et rapport en haut, régime et essence en
    *  bas). DashLink les laisse noirs et dessine le guidage dans le reste (600 × 818). */
   insets: { top: 115, bottom: 91, left: 0, right: 0 },

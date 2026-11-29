@@ -71,7 +71,7 @@ test("replay : projection (Wi-Fi tardif, trois écoutes, écho, images), rien de
   assert.equal((r.match(/→ ctl {2}020100000000\n/g) ?? []).length, 4);         // un écho par battement de l'écran
   assert.match(r, /→ ctl {2}01010000000001170000000400000002011200000100/);    // séquence d'activation
   assert.match(r, /→ vid {2}616e64726f6964(00){58}02580400\n/);                // en-tête de 69 octets
-  assert.match(r, /images demandées : 600×1024, 30\/s, h264/);
+  assert.match(r, /images demandées : 600×1024, 10\/s, h264/);
   assert.match(r, /ÉTAT connecté : Écran Kove : guidage affiché/);
   assert.doesNotMatch(r, /REFUSÉ|✖|module arrêté|lent :/);
   assert.match(r, /Module resté en marche/);

@@ -162,7 +162,7 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
   test("vidéo : en-tête de 69 octets d'abord, puis demande d'images 600 × 1024", () => {
     const rig = controlled().connect("vid");
     assert.deepEqual(rig.hex("vid"), ["616e64726f6964" + "00".repeat(58) + "02580400"]);
-    assert.deepEqual({ w: rig.frames.width, h: rig.frames.height, fps: rig.frames.fps, f: rig.frames.format }, { w: 600, h: 1024, fps: 30, f: "h264" });
+    assert.deepEqual({ w: rig.frames.width, h: rig.frames.height, fps: rig.frames.fps, f: rig.frames.format }, { w: 600, h: 1024, fps: 10, f: "h264" });
     assert.deepEqual(rig.status, { t: 1100, connected: true, text: "Écran Kove : guidage affiché" });
     assert.deepEqual(rig.refused, []);
   });
@@ -280,7 +280,7 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     // L'écran revient : nouvel en-tête, nouvelle demande d'images, attente d'une image clé.
     rig.connect("vid");
     assert.equal(rig.hex("vid").filter((h) => h.startsWith("616e64726f6964")).length, 2);
-    assert.equal(rig.frames.fps, 30);
+    assert.equal(rig.frames.fps, 10);
     assert.equal(rig.eval("video.needKey"), true);
     assert.deepEqual(rig.refused, []);
   });
