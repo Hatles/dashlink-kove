@@ -1,5 +1,5 @@
 /*
- * Pilote d'écran DashLink pour les Kove (écrans ThinkerRide), version 0.2.0.
+ * Pilote d'écran DashLink pour les Kove (écrans ThinkerRide), version 0.2.1.
  * Fichier généré par tools/build.mjs à partir de src/ : modifie les sources, pas ce fichier.
  */
 'use strict';
@@ -87,13 +87,17 @@ function bytesAt(/** @type {ArrayLike<number>} */ b, /** @type {number} */ at, /
 // ---- socle : réglages, actions du lot en cours, registre des fonctionnalités ----------------------------
 
 const CFG = {
-  /** Projection : « Mirror ON » et « DVR ON » après l'appairage, écoutes TCP dès que le Wi-Fi est rejoint.
+  /** Projection : « Mirror ON » après l'appairage, écoutes TCP dès que le Wi-Fi est rejoint.
    *  À false, le pilote reste en Bluetooth seul. */
   projection: true,
+  /** Avec « Mirror ON », envoyer aussi l'état 21 (« DVR ») comme l'appli de référence. C'est un état annoncé par
+   *  le téléphone (msg_source 2) : « DVR record status » dans les notes de KoveMirror, « CarLife / projection
+   *  connection status » dans son portage iOS. Aucune source ne dit s'il est nécessaire. Le module ne l'éteint jamais. */
+  dvr: true,
   /** Dalle : 600 × 1024 (800X), 1024 × 600 (450 Rally). */
   width: 600,
   height: 1024,
-  /** Images par seconde demandées à DashLink, qui n'en dessine que 4 nouvelles par seconde et répète la dernière.
+  /** Images par seconde demandées à DashLink, qui en dessine jusqu'à 10 nouvelles par seconde et répète la dernière.
    *  10 : validé sur une 800X (2026-11-29) ; 30 est la valeur de l'appli de référence, trois fois plus d'images
    *  à encoder et à envoyer pour le même affichage. */
   fps: 10,
@@ -123,7 +127,8 @@ const CFG = {
 /** Actions du lot en cours ; rendues par onEvent. */
 /** @type {DashLinkAction[]} */ let out = [];
 
-/** Fonctionnalités (F4 à F12) : objets { onReady, onPaired, onJson, onTick, onRide, onTimer, onClosed, onStop }. */
+/** Fonctionnalités à venir (F4 à F9 de PLAN.md) : objets { onReady, onPaired, onJson, onTick, onRide, onTimer,
+ *  onClosed, onStop }. Vide dans cette version : les appels each() ne font rien. */
 /** @type {Feature[]} */ const FEATURES = [];
 /**
  * @param {keyof Feature} hook
@@ -482,7 +487,7 @@ function sessionPaired(/** @type {"screen" | "fallback"} */ by) {
   if (session.paired) return;
   session.paired = true; session.pairedBy = by;
   if (by !== 'fallback') cancelTimer('pf');
-  if (CFG.projection) { txEnqueueJson(MSG.mirror(true), 'mirror'); txEnqueueJson(MSG.dvr(true), 'dvr'); }
+  if (CFG.projection) projectionOn();
   each('onPaired');
 }
 
@@ -522,13 +527,13 @@ function sessionDown(/** @type {boolean} */ wasReady) {
   each('onClosed');
 }
 
-/** Arrêt : DashLink n'exécute que les `send` et 4 `bleWrite` (api 2). On éteint la projection si on l'avait allumée. */
+/** Arrêt : DashLink n'exécute que les `send` et 4 `bleWrite` (api 2). On éteint la projection si on l'avait allumée.
+ *  L'état « DVR » n'est pas touché : le module ne l'éteint jamais. */
 function sessionStop() {
   each('onStop');
   if (link.state !== 'ready' || !CFG.projection || !session.paired) return;
   const write = (/** @type {object} */ o) => out.push({ type: 'bleWrite', channel: CH_BLE, service: link.service, characteristic: CHR_WRITE, data: jsonBytes(o), response: false });
   write(MSG.mirror(false));
-  write(MSG.dvr(false));
 }
 
 // ======== src/60-wifi-control.js ========
@@ -558,12 +563,17 @@ function wifiListen() {
   }
 }
 
+/** « Mirror ON », et l'état « DVR » de l'appli de référence si CFG.dvr. */
+function projectionOn() {
+  txEnqueueJson(MSG.mirror(true), 'mirror');
+  if (CFG.dvr) txEnqueueJson(MSG.dvr(true), 'dvr');
+}
+
 /** Redemande à l'écran d'ouvrir la projection (en BLE) : il relance alors ses connexions TCP. */
 function projectionKick() {
   if (link.state !== 'ready' || !session.paired) return;
   txEnqueueJson(MSG.pairInfo(), 'pair');
-  txEnqueueJson(MSG.mirror(true), 'mirror');
-  txEnqueueJson(MSG.dvr(true), 'dvr');
+  projectionOn();
 }
 
 function wifiOnNetwork(/** @type {NetworkEvent} */ e) {
@@ -846,6 +856,9 @@ const DEBUG_FORCED = CFG.debug;
 
 /** Dalles connues, par valeur du réglage « screen ». */
 const SCREENS = { '800x': { width: 600, height: 1024 }, '450': { width: 1024, height: 600 } };
+/** Bandeaux de la 800X (défauts des réglages). Sur un autre écran, laissés tels quels, ils valent 0. */
+const INSETS_800X = { top: CFG.insets.top, bottom: CFG.insets.bottom };
+let screenKey = '800x';
 
 function clampInt(/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) {
   const n = Math.round(v);
@@ -862,9 +875,11 @@ function applySettings(/** @type {SettingValues | undefined} */ s) {
   // 0 : débit choisi par DashLink selon la taille de l'image.
   if (typeof s.bitrate === 'number') CFG.bitrate = s.bitrate > 0 ? clampInt(s.bitrate, 100000, 8000000) : 0;
   const screen = typeof s.screen === 'string' && Object.prototype.hasOwnProperty.call(SCREENS, s.screen) ? SCREENS[/** @type {keyof typeof SCREENS} */ (s.screen)] : null;
-  if (screen) { CFG.width = screen.width; CFG.height = screen.height; }
+  if (screen) { CFG.width = screen.width; CFG.height = screen.height; screenKey = /** @type {string} */ (s.screen); }
   if (typeof s.insetTop === 'number') CFG.insets.top = clampInt(s.insetTop, 0, 400);
   if (typeof s.insetBottom === 'number') CFG.insets.bottom = clampInt(s.insetBottom, 0, 400);
+  // Écran autre que la 800X avec les bandeaux de la 800X jamais retouchés : ils ne sont pas les siens.
+  if (screenKey !== '800x' && CFG.insets.top === INSETS_800X.top && CFG.insets.bottom === INSETS_800X.bottom) { CFG.insets.top = 0; CFG.insets.bottom = 0; }
   // Des bandeaux qui ne laissent rien à afficher (dalle paysage, valeurs trop grandes) : on les ignore.
   if (CFG.height - CFG.insets.top - CFG.insets.bottom < 64) { CFG.insets.top = 0; CFG.insets.bottom = 0; }
 

@@ -62,6 +62,18 @@ for (const target of TARGETS) describe(`réglages (${target})`, () => {
     assert.deepEqual(rig.refused, []);
   });
 
+  test("450 Rally sans toucher aux bandeaux : ceux de la 800X ne sont pas appliqués", () => {
+    const rig = projecting({ screen: "450" });
+    assert.deepEqual({ w: rig.frames.width, h: rig.frames.height, insets: rig.frames.insets }, { w: 1024, h: 600, insets: undefined });
+    // Bandeaux choisis par le motard pour sa 450 : respectés.
+    const own = projecting({ screen: "450", insetTop: 40, insetBottom: 30 });
+    assert.deepEqual(own.frames.insets, { top: 40, bottom: 30, left: 0, right: 0 });
+    // Retour à la 800X : ses bandeaux reviennent.
+    rig.setSettings({ screen: "800x" });
+    rig.hangup("vid").connect("vid");
+    assert.deepEqual(rig.frames.insets, { top: 115, bottom: 91, left: 0, right: 0 });
+  });
+
   test("changement en roulant : une nouvelle demande d'images, et une seule", () => {
     const rig = projecting();
     rig.setSettings({ fps: 15 });
@@ -146,7 +158,7 @@ test("copie d'essai avec journal forcé (push --debug) : le réglage ne l'étein
   assert.equal(rig.eval("DEBUG_FORCED"), false);
   // Le drapeau est lu au chargement : on rejoue le fragment avec CFG.debug déjà vrai, comme dans la copie d'essai.
   rig.eval("CFG.debug = true");
-  const code = fs.readFileSync(path.join(ROOT, "src", "62-settings.js"), "utf8").replace("const DEBUG_FORCED = CFG.debug;", "CFG.__forced = CFG.debug;").replace(/DEBUG_FORCED/g, "CFG.__forced").replace(/^const SCREENS[^\n]*\n/m, "");
+  const code = fs.readFileSync(path.join(ROOT, "src", "62-settings.js"), "utf8").replace("const DEBUG_FORCED = CFG.debug;", "CFG.__forced = CFG.debug;").replace(/DEBUG_FORCED/g, "CFG.__forced").replace(/^(?:const SCREENS|const INSETS_800X|let screenKey)[^\n]*\n/gm, "");
   rig.eval(code);
   rig.start();
   assert.equal(rig.eval("CFG.debug"), true);

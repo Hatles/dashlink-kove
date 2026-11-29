@@ -1,6 +1,6 @@
 {
   "name": "dashlink-kove",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Pilote d'écran DashLink pour les Kove (écrans ThinkerRide)",
   "license": "Apache-2.0",

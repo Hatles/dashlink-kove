@@ -11,7 +11,10 @@ ThinkerRide : 800X, 450 Rally). Module en `"api": 2` : il faut **DashLink 369 ou
   guidage encodées par DashLink.
 - Pas encore : télémétrie, guidage par flèches, musique (F4 à F9).
 
-Validé sur une Kove 800X avec DashLink 374 (Bluetooth, projection, 10 images/s). La 450 Rally n'a pas été essayée.
+Validé sur une Kove 800X avec DashLink 374 (Bluetooth, projection, 10 images/s). La 450 Rally n'a pas été essayée : avec ce réglage d'écran, les bandeaux de la 800X ne sont pas appliqués.
+
+Pour ouvrir la projection, le module envoie à l'écran les deux états que l'appli de référence envoie après
+l'appairage : « Mirror » (23) et « DVR » (21). À l'arrêt il n'éteint que « Mirror ».
 
 Réglages proposés au motard (DashLink 376 ou plus récent, Moto › Modules › Réglages du module) : images par
 seconde, netteté (débit), écran (800X ou 450 Rally), hauteur des bandeaux que l'écran recouvre, journal détaillé.

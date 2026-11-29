@@ -401,12 +401,21 @@ for (const target of TARGETS) describe(`Wi-Fi (${target})`, () => {
     assert.ok(rig.logs.some((l) => /vidéo envoyée : 1[01] images dont [12] clés, 1[01]\d\d kbit\/s sur 5 s/.test(l.text)), rig.logs.map((l) => l.text).filter((t) => t.startsWith("vidéo")).join(" | "));
   });
 
-  test("arrêt en projection : « Mirror OFF » et « DVR OFF » en BLE, et rien d'autre", () => {
+  test("arrêt en projection : « Mirror OFF » en BLE, et rien d'autre (l'état « DVR » n'est jamais éteint)", () => {
     const rig = projecting();
     const w = rig.writes.length, s = rig.sent.length;
     rig.stop();
-    assert.deepEqual(rig.texts().slice(w), ['{"msg_id":25,"msg_type":23,"msg_source":2,"status":0}', '{"msg_id":25,"msg_type":21,"msg_source":2,"status":0}']);
+    assert.deepEqual(rig.texts().slice(w), ['{"msg_id":25,"msg_type":23,"msg_source":2,"status":0}']);
     assert.equal(rig.sent.length, s);
+  });
+
+  test("CFG.dvr éteint (essai) : « Mirror ON » seul, la projection s'ouvre quand même côté module", () => {
+    const rig = new Rig({ target, cfg: { dvr: false } }).start();
+    rig.advance(1000);
+    rig.network(true).connect("ctl").connect("vid");
+    assert.ok(rig.texts().includes(MIRROR_ON));
+    assert.ok(!rig.texts().some((t) => t.includes('"msg_type":21')));
+    assert.equal(rig.frames.fps, 10);
   });
 });
 

@@ -2,13 +2,17 @@
 // ---- socle : réglages, actions du lot en cours, registre des fonctionnalités ----------------------------
 
 const CFG = {
-  /** Projection : « Mirror ON » et « DVR ON » après l'appairage, écoutes TCP dès que le Wi-Fi est rejoint.
+  /** Projection : « Mirror ON » après l'appairage, écoutes TCP dès que le Wi-Fi est rejoint.
    *  À false, le pilote reste en Bluetooth seul. */
   projection: true,
+  /** Avec « Mirror ON », envoyer aussi l'état 21 (« DVR ») comme l'appli de référence. C'est un état annoncé par
+   *  le téléphone (msg_source 2) : « DVR record status » dans les notes de KoveMirror, « CarLife / projection
+   *  connection status » dans son portage iOS. Aucune source ne dit s'il est nécessaire. Le module ne l'éteint jamais. */
+  dvr: true,
   /** Dalle : 600 × 1024 (800X), 1024 × 600 (450 Rally). */
   width: 600,
   height: 1024,
-  /** Images par seconde demandées à DashLink, qui n'en dessine que 4 nouvelles par seconde et répète la dernière.
+  /** Images par seconde demandées à DashLink, qui en dessine jusqu'à 10 nouvelles par seconde et répète la dernière.
    *  10 : validé sur une 800X (2026-11-29) ; 30 est la valeur de l'appli de référence, trois fois plus d'images
    *  à encoder et à envoyer pour le même affichage. */
   fps: 10,
@@ -38,7 +42,8 @@ const CFG = {
 /** Actions du lot en cours ; rendues par onEvent. */
 /** @type {DashLinkAction[]} */ let out = [];
 
-/** Fonctionnalités (F4 à F12) : objets { onReady, onPaired, onJson, onTick, onRide, onTimer, onClosed, onStop }. */
+/** Fonctionnalités à venir (F4 à F9 de PLAN.md) : objets { onReady, onPaired, onJson, onTick, onRide, onTimer,
+ *  onClosed, onStop }. Vide dans cette version : les appels each() ne font rien. */
 /** @type {Feature[]} */ const FEATURES = [];
 /**
  * @param {keyof Feature} hook

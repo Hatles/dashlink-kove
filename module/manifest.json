@@ -2,9 +2,9 @@
   "api": 2,
   "id": "io.github.hatles.kove",
   "name": "Kove (ThinkerRide)",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "Hatles",
-  "description": "Pilote de l'écran des Kove (800X, 450 Rally) : guidage DashLink affiché sur l'écran ThinkerRide.",
+  "description": "Pilote de l'écran ThinkerRide des Kove : guidage DashLink affiché sur l'écran. Essayé sur la 800X ; 450 Rally non essayée.",
   "permissions": [],
   "screen": {
     "main": "moto.js",
@@ -108,7 +108,7 @@
         },
         {
           "value": "450",
-          "label": "450 Rally (1024 × 600)"
+          "label": "450 Rally (non essayée)"
         }
       ],
       "help": "Pris en compte à la prochaine connexion de l'écran."
@@ -122,7 +122,7 @@
       "max": 300,
       "step": 1,
       "unit": "px",
-      "help": "Hauteur que l'écran recouvre en haut (vitesse, rapport). 0 si rien n'est masqué."
+      "help": "Hauteur que l'écran recouvre en haut (vitesse, rapport). 450 Rally : 0 tant que tu n'y touches pas."
     },
     {
       "id": "insetBottom",
@@ -133,7 +133,7 @@
       "max": 300,
       "step": 1,
       "unit": "px",
-      "help": "Hauteur que l'écran recouvre en bas (régime, essence). 0 si rien n'est masqué."
+      "help": "Hauteur que l'écran recouvre en bas (régime, essence). 450 Rally : 0 tant que tu n'y touches pas."
     },
     {
       "id": "debug",

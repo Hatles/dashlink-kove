@@ -140,7 +140,7 @@ for (const target of TARGETS) describe(`BLE (${target})`, () => {
     assert.ok(!rig.texts().includes(DVR_ON));
   });
 
-  test("projection allumée : « Mirror ON » puis « DVR ON » après l'appairage, éteints à l'arrêt", () => {
+  test("projection allumée : « Mirror ON » puis « DVR ON » après l'appairage ; à l'arrêt, seul « Mirror OFF »", () => {
     const rig = new Rig(opt());
     rig.eval("CFG.projection = true");
     rig.start().advance(1000);
@@ -151,7 +151,6 @@ for (const target of TARGETS) describe(`BLE (${target})`, () => {
     rig.stop();
     assert.deepEqual(rig.texts().slice(before), [
       '{"msg_id":25,"msg_type":23,"msg_source":2,"status":0}',
-      '{"msg_id":25,"msg_type":21,"msg_source":2,"status":0}',
     ]);
     assert.deepEqual(rig.refused, []);
   });
